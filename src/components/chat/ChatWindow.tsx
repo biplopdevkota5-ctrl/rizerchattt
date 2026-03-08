@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, useRef, useEffect } from 'react';
 import { 
@@ -9,27 +10,53 @@ import {
   Phone, 
   MoreVertical, 
   Languages,
-  ChevronLeft
+  ChevronLeft,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { translateMessage } from '@/ai/flows/translate-message';
-import { voiceToText } from '@/ai/flows/voice-to-text-message';
-import { Message, User } from '@/types';
-import { currentUser, mockFriends } from '@/lib/mock-data';
+import { db } from '@/firebase/config';
+import { 
+  collection, 
+  addDoc, 
+  query, 
+  orderBy, 
+  limit, 
+  onSnapshot, 
+  serverTimestamp 
+} from 'firebase/firestore';
+import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 
 export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => void }) {
-  const [messages, setMessages] = useState<Message[]>([
-    { id: '1', senderId: 'u1', text: 'Hey there! How is Rizer Chat coming along?', timestamp: '10:00 AM', read: true, type: 'text' },
-    { id: '2', senderId: 'me', text: 'Going great! Just implemented the AI translation feature.', timestamp: '10:05 AM', read: true, type: 'text' },
-  ]);
+  const { user, profile } = useAuth();
+  const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState('');
   const [isTranslating, setIsTranslating] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!chatId) return;
+
+    const q = query(
+      collection(db, 'chats', chatId, 'messages'),
+      orderBy('timestamp', 'asc'),
+      limit(50)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const msgs = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setMessages(msgs);
+    });
+
+    return () => unsubscribe();
+  }, [chatId]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -37,23 +64,27 @@ export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => 
     }
   }, [messages]);
 
-  const activeFriend = mockFriends[0];
-
-  const handleSend = () => {
-    if (!input.trim()) return;
-    const newMessage: Message = {
-      id: Date.now().toString(),
-      senderId: 'me',
-      text: input,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      read: false,
-      type: 'text'
-    };
-    setMessages([...messages, newMessage]);
+  const handleSend = async () => {
+    if (!input.trim() || !user) return;
+    
+    const textToSend = input;
     setInput('');
+
+    try {
+      await addDoc(collection(db, 'chats', chatId, 'messages'), {
+        senderId: user.uid,
+        senderName: profile?.displayName || 'User',
+        senderPhoto: profile?.photoURL || '',
+        text: textToSend,
+        timestamp: serverTimestamp(),
+        type: 'text'
+      });
+    } catch (error) {
+      console.error("Error sending message:", error);
+    }
   };
 
-  const handleTranslate = async (message: Message, targetLang: string) => {
+  const handleTranslate = async (message: any, targetLang: string) => {
     setIsTranslating(true);
     try {
       const result = await translateMessage({ message: message.text, targetLanguage: targetLang });
@@ -64,8 +95,6 @@ export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => 
   };
 
   const handleVoiceInput = async () => {
-    // In a real app, record audio and convert to data URI
-    // For now, we simulate the transcription flow with a toast or status
     setIsListening(true);
     setTimeout(() => {
       setInput(prev => prev + " Voice input simulated text...");
@@ -83,13 +112,13 @@ export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => 
           </Button>
           <div className="relative">
             <Avatar className="h-10 w-10 border-2 border-primary/20">
-              <AvatarImage src={activeFriend.avatarUrl} />
-              <AvatarFallback>{activeFriend.displayName[0]}</AvatarFallback>
+              <AvatarImage src={`https://picsum.photos/seed/${chatId}/150/150`} />
+              <AvatarFallback>C</AvatarFallback>
             </Avatar>
             <span className="absolute bottom-0 right-0 h-2.5 w-2.5 bg-green-500 rounded-full border-2 border-background" />
           </div>
           <div>
-            <p className="text-sm font-bold">{activeFriend.displayName}</p>
+            <p className="text-sm font-bold">Global Chat</p>
             <p className="text-[10px] text-muted-foreground animate-pulse-subtle">Online</p>
           </div>
         </div>
@@ -103,15 +132,14 @@ export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => 
       {/* Messages Area */}
       <ScrollArea className="flex-1 p-4 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed opacity-90">
         <div className="flex flex-col gap-4">
-          <div className="text-center my-4">
-            <span className="text-[10px] bg-muted/50 text-muted-foreground px-3 py-1 rounded-full uppercase tracking-widest font-bold">Today</span>
-          </div>
-          
           {messages.map((m) => (
-            <div key={m.id} className={cn("flex flex-col max-w-[80%]", m.senderId === 'me' ? "ml-auto items-end" : "items-start")}>
+            <div key={m.id} className={cn("flex flex-col max-w-[80%]", m.senderId === user?.uid ? "ml-auto items-end" : "items-start")}>
+              <div className="flex items-center gap-2 mb-1">
+                {m.senderId !== user?.uid && <span className="text-[10px] font-bold text-muted-foreground">{m.senderName}</span>}
+              </div>
               <div className={cn(
                 "p-3 rounded-2xl text-sm shadow-sm relative group",
-                m.senderId === 'me' ? "bg-primary text-primary-foreground rounded-tr-none" : "bg-white text-foreground rounded-tl-none"
+                m.senderId === user?.uid ? "bg-primary text-primary-foreground rounded-tr-none" : "bg-white text-foreground rounded-tl-none"
               )}>
                 <p>{m.text}</p>
                 {m.translatedText && (
@@ -127,7 +155,9 @@ export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => 
                   <Languages size={14} />
                 </button>
               </div>
-              <span className="text-[10px] text-muted-foreground mt-1 px-1">{m.timestamp}</span>
+              <span className="text-[10px] text-muted-foreground mt-1 px-1">
+                {m.timestamp?.toDate ? m.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Sending...'}
+              </span>
             </div>
           ))}
           <div ref={scrollRef} />

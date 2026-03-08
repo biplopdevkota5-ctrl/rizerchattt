@@ -1,47 +1,63 @@
-import { UserStatus } from '@/types';
-import { mockFriends } from '@/lib/mock-data';
+
+"use client";
+import { useEffect, useState } from 'react';
+import { db } from '@/firebase/config';
+import { collection, query, limit, onSnapshot, where } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Users2 } from 'lucide-react';
-
-const statusColors: Record<UserStatus, string> = {
-  online: 'bg-green-500',
-  offline: 'bg-muted',
-  away: 'bg-yellow-500',
-  busy: 'bg-red-500',
-};
+import { useAuth } from '@/context/AuthContext';
 
 export function RightSidebar() {
+  const [onlineUsers, setOnlineUsers] = useState<any[]>([]);
+  const { user } = useAuth();
+
+  useEffect(() => {
+    // Fetch real users from Firestore, excluding the current user
+    const q = user 
+      ? query(collection(db, 'users'), where('uid', '!=', user.uid), limit(10))
+      : query(collection(db, 'users'), limit(10));
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const users = snapshot.docs.map(doc => doc.data());
+      setOnlineUsers(users);
+    });
+    return () => unsubscribe();
+  }, [user]);
+
   return (
     <aside className="w-80 border-l bg-card hidden xl:flex flex-col h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar p-6 sticky top-16 gap-8">
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-headline font-bold text-lg">Online Friends</h3>
-          <Badge variant="secondary" className="font-mono">{mockFriends.filter(f => f.status === 'online').length}</Badge>
+          <h3 className="font-headline font-bold text-lg">Real People</h3>
+          <Badge variant="secondary" className="font-mono">{onlineUsers.length}</Badge>
         </div>
         <div className="space-y-4">
-          {mockFriends.map((friend) => (
-            <div key={friend.id} className="flex items-center gap-3 group cursor-pointer">
+          {onlineUsers.map((u, idx) => (
+            <div key={idx} className="flex items-center gap-3 group cursor-pointer">
               <div className="relative">
                 <Avatar className="h-10 w-10 ring-2 ring-transparent group-hover:ring-primary/50 transition-all">
-                  <AvatarImage src={friend.avatarUrl} />
-                  <AvatarFallback>{friend.displayName[0]}</AvatarFallback>
+                  <AvatarImage src={u.photoURL} />
+                  <AvatarFallback>{u.displayName?.[0]}</AvatarFallback>
                 </Avatar>
-                <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-card ${statusColors[friend.status]}`} />
+                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-card bg-green-500" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold truncate group-hover:text-primary transition-colors">{friend.displayName}</p>
-                <p className="text-xs text-muted-foreground capitalize">{friend.status}</p>
+                <p className="text-sm font-semibold truncate group-hover:text-primary transition-colors">{u.displayName}</p>
+                <p className="text-xs text-muted-foreground capitalize">{u.status || 'Online'}</p>
               </div>
             </div>
           ))}
+          {onlineUsers.length === 0 && (
+            <p className="text-xs text-muted-foreground italic">No other users found yet.</p>
+          )}
         </div>
       </div>
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="font-headline font-bold text-lg">Suggested Communities</h3>
+          <h3 className="font-headline font-bold text-lg">Active Communities</h3>
           <Users2 size={18} className="text-muted-foreground" />
         </div>
         <Card className="p-4 border-dashed border-2 hover:bg-muted/50 transition-colors cursor-pointer group">
@@ -55,20 +71,6 @@ export function RightSidebar() {
             </div>
           </div>
         </Card>
-        
-        {[1, 2].map((i) => (
-          <div key={i} className="flex items-center gap-3 hover:bg-muted/50 p-2 rounded-xl transition-colors cursor-pointer">
-            <img 
-              src={`https://picsum.photos/seed/sug${i}/100/100`} 
-              alt="Community" 
-              className="h-12 w-12 rounded-xl object-cover" 
-            />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold truncate">Tech Explorers {i}</p>
-              <p className="text-[10px] text-muted-foreground">2.4k members &bull; Active now</p>
-            </div>
-          </div>
-        ))}
       </div>
       
       <Card className="bg-primary text-primary-foreground p-5 rounded-3xl mt-4 relative overflow-hidden">

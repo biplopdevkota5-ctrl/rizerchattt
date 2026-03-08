@@ -1,9 +1,23 @@
-import { Bell, Search, MessageCircle, Menu, User } from 'lucide-react';
+
+"use client";
+import { Bell, Search, MessageCircle, Menu, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { useAuth } from '@/context/AuthContext';
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuLabel, 
+  DropdownMenuSeparator, 
+  DropdownMenuTrigger 
+} from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export function Navbar() {
+  const { user, profile, logout } = useAuth();
+
   return (
     <nav className="h-16 bg-card border-b flex items-center justify-between px-4 md:px-6 sticky top-0 z-50">
       <div className="flex items-center gap-4">
@@ -32,9 +46,28 @@ export function Navbar() {
             2
           </Badge>
         </div>
-        <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary cursor-pointer hover:opacity-80 transition-opacity">
-          <img src="https://picsum.photos/seed/me/100/100" alt="Profile" className="w-full h-full object-cover" />
-        </div>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary cursor-pointer hover:opacity-80 transition-opacity">
+              <img src={profile?.photoURL || "https://picsum.photos/seed/me/100/100"} alt="Profile" className="w-full h-full object-cover" />
+            </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">
+            <DropdownMenuLabel className="font-headline font-bold">My Account</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="rounded-xl cursor-pointer">Profile</DropdownMenuItem>
+            <DropdownMenuItem className="rounded-xl cursor-pointer">Settings</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem 
+              className="rounded-xl cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive font-bold gap-2"
+              onClick={logout}
+            >
+              <LogOut size={16} /> Sign Out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         <Button variant="ghost" size="icon" className="md:hidden">
           <Menu size={24} />
         </Button>
