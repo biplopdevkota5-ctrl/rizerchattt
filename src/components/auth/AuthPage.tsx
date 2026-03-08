@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { MessageCircle, Loader2, AlertCircle } from 'lucide-react';
+import { MessageCircle, Loader2, AlertCircle, Copy, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -28,10 +28,13 @@ export function AuthPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [hostname, setHostname] = useState('');
   const [unauthorizedError, setUnauthorizedError] = useState(false);
+  const [copied, setCopied] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    setHostname(window.location.hostname);
+    if (typeof window !== 'undefined') {
+      setHostname(window.location.hostname);
+    }
   }, []);
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -64,6 +67,16 @@ export function AuthPage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(hostname);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    toast({
+      title: 'Copied!',
+      description: 'Domain copied to clipboard.',
+    });
   };
 
   const handleGoogleSignIn = async () => {
@@ -121,11 +134,27 @@ export function AuthPage() {
         
         <CardContent className="space-y-6">
           {unauthorizedError && (
-            <Alert variant="destructive" className="rounded-xl border-2">
+            <Alert variant="destructive" className="rounded-xl border-2 bg-destructive/5">
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Domain Not Authorized</AlertTitle>
-              <AlertDescription className="text-xs">
-                To fix this, please go to your <a href="https://console.firebase.google.com/project/chatwithrizer/authentication/settings" target="_blank" className="font-bold underline">Firebase Console</a> and add <strong>{hostname}</strong> to your "Authorized Domains" list under Authentication settings.
+              <AlertTitle className="font-bold">Domain Not Authorized</AlertTitle>
+              <AlertDescription className="text-xs space-y-3">
+                <p>To fix this, go to your <strong>Firebase Console</strong> and add this domain to "Authorized Domains" under Authentication settings.</p>
+                <div className="flex items-center gap-2 bg-white/50 p-2 rounded-lg border">
+                  <code className="flex-1 font-mono text-[10px] break-all">{hostname}</code>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={copyToClipboard}>
+                    {copied ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
+                  </Button>
+                </div>
+                <Button 
+                  asChild 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full h-8 text-[10px] font-bold border-destructive/20 hover:bg-destructive/10"
+                >
+                  <a href={`https://console.firebase.google.com/project/${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}/authentication/settings`} target="_blank">
+                    Open Firebase Settings
+                  </a>
+                </Button>
               </AlertDescription>
             </Alert>
           )}
