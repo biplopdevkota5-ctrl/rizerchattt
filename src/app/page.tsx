@@ -6,6 +6,7 @@ import { AuthPage } from '@/components/auth/AuthPage';
 import { Navbar } from '@/components/layout/Navbar';
 import { LeftSidebar } from '@/components/layout/LeftSidebar';
 import { RightSidebar } from '@/components/layout/RightSidebar';
+import { BottomNav } from '@/components/layout/BottomNav';
 import { Stories } from '@/components/feed/Stories';
 import { PostCard } from '@/components/feed/PostCard';
 import { ChatWindow } from '@/components/chat/ChatWindow';
@@ -87,7 +88,7 @@ export default function RizerDashboard() {
   const profileFileInputRef = useRef<HTMLInputElement>(null);
   const postImageInputRef = useRef<HTMLInputElement>(null);
 
-  // Real-time Posts Feed with performance optimization
+  // Real-time Posts Feed
   useEffect(() => {
     if (!user) return;
     const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(25));
@@ -116,7 +117,7 @@ export default function RizerDashboard() {
     return () => unsubscribe();
   }, [user]);
 
-  // Sync edit form with profile data
+  // Sync edit form
   useEffect(() => {
     if (profile) {
       setEditForm({
@@ -202,10 +203,6 @@ export default function RizerDashboard() {
   const handleProfileFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 1.5 * 1024 * 1024) {
-        toast({ variant: "destructive", title: "Image too large" });
-        return;
-      }
       const reader = new FileReader();
       reader.onloadend = () => {
         setEditForm(prev => ({ ...prev, photoURL: reader.result as string }));
@@ -216,7 +213,6 @@ export default function RizerDashboard() {
 
   const handleUpdateProfile = () => {
     if (!user) return;
-    
     updateDoc(doc(db, 'users', user.uid), {
       displayName: editForm.displayName,
       username: editForm.username.toLowerCase().replace(/\s/g, ''),
@@ -229,7 +225,7 @@ export default function RizerDashboard() {
         setIsEditing(false);
         toast({ title: "Changes Saved" });
       })
-      .catch((error) => {
+      .catch(() => {
         toast({ variant: "destructive", title: "Update Failed" });
       });
   };
@@ -244,19 +240,11 @@ export default function RizerDashboard() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-8">
         <div className="relative">
-          <div className="h-24 w-24 rounded-[2.5rem] bg-primary flex items-center justify-center animate-pulse shadow-2xl shadow-primary/40">
-            <Zap size={48} className="text-white animate-bounce" />
-          </div>
-          <div className="absolute -inset-4 bg-primary/20 rounded-full animate-ping blur-2xl" />
-        </div>
-        <div className="text-center space-y-2">
-          <p className="font-headline font-bold text-2xl tracking-tight">RizerChat</p>
-          <div className="flex gap-1 justify-center">
-            <span className="h-1.5 w-1.5 bg-primary rounded-full animate-bounce [animation-delay:-0.3s]" />
-            <span className="h-1.5 w-1.5 bg-primary rounded-full animate-bounce [animation-delay:-0.15s]" />
-            <span className="h-1.5 w-1.5 bg-primary rounded-full animate-bounce" />
+          <div className="h-20 w-20 rounded-[2rem] bg-primary flex items-center justify-center animate-pulse shadow-2xl shadow-primary/40">
+            <Zap size={40} className="text-white animate-bounce" />
           </div>
         </div>
+        <p className="font-headline font-bold text-xl">RizerChat</p>
       </div>
     );
   }
@@ -265,7 +253,7 @@ export default function RizerDashboard() {
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(profileUrl)}`;
 
   return (
-    <div className="min-h-screen flex flex-col font-body bg-background selection:bg-primary/20">
+    <div className="min-h-screen flex flex-col font-body bg-background pb-16 lg:pb-0">
       <Navbar />
       
       <div className="flex-1 flex w-full max-w-[1920px] mx-auto overflow-hidden">
@@ -277,13 +265,13 @@ export default function RizerDashboard() {
         
         <main className="flex-1 flex flex-col h-[calc(100vh-64px)] overflow-hidden">
           <ScrollArea className="flex-1">
-            <div className={(activeTab === 'messages' || activeTab === 'community_detail') ? "h-full" : "max-w-3xl mx-auto w-full p-4 md:p-6 space-y-8"}>
+            <div className={(activeTab === 'messages' || activeTab === 'community_detail') ? "h-full" : "max-w-3xl mx-auto w-full p-4 md:p-6 space-y-6 md:space-y-8"}>
               
               {activeTab === 'home' && (
                 <>
-                  <Card className="p-5 border-none shadow-sm space-y-4 rounded-[2rem] bg-card/50 backdrop-blur-md">
+                  <Card className="p-4 md:p-5 border-none shadow-sm space-y-4 rounded-[1.5rem] md:rounded-[2rem] bg-card/50 backdrop-blur-md">
                     <div className="flex gap-4">
-                      <div className="h-12 w-12 rounded-2xl overflow-hidden shrink-0 relative border-2 border-primary/10 shadow-inner">
+                      <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl md:rounded-2xl overflow-hidden shrink-0 relative border border-primary/10">
                         <Image 
                           src={profile?.photoURL || `https://picsum.photos/seed/${user?.uid}/100/100`} 
                           alt="Me" 
@@ -296,40 +284,37 @@ export default function RizerDashboard() {
                         <textarea 
                           value={postContent}
                           onChange={(e) => setPostContent(e.target.value)}
-                          className="w-full bg-muted/40 border-none rounded-2xl p-4 text-sm focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all placeholder:font-medium"
-                          placeholder={`Share your thoughts, ${profile?.displayName?.split(' ')[0] || 'User'}...`}
+                          className="w-full bg-muted/40 border-none rounded-xl md:rounded-2xl p-3 md:p-4 text-sm focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all placeholder:font-medium"
+                          placeholder={`Share your thoughts...`}
                           rows={2}
                         />
                         {postImage && (
-                          <div className="mt-3 relative h-40 w-full rounded-2xl overflow-hidden group">
+                          <div className="mt-3 relative h-40 w-full rounded-xl overflow-hidden group">
                             <Image src={postImage} alt="Post preview" fill className="object-cover" />
-                            <button 
-                              onClick={() => setPostImage(null)}
-                              className="absolute top-2 right-2 bg-black/50 p-1 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                            >
-                              <X size={16} />
-                            </button>
+                            <button onClick={() => setPostImage(null)} className="absolute top-2 right-2 bg-black/50 p-1 rounded-full text-white"><X size={16} /></button>
                           </div>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center justify-between border-t pt-4">
-                      <div className="flex gap-2">
+                      <div className="flex gap-1 md:gap-2">
                         <Button 
                           onClick={() => postImageInputRef.current?.click()}
                           variant="ghost" 
                           size="sm" 
-                          className="rounded-xl text-primary hover:bg-primary/10 gap-2 font-bold px-4"
+                          className="rounded-lg md:rounded-xl text-primary hover:bg-primary/10 gap-1 md:gap-2 font-bold px-2 md:px-4 text-xs md:text-sm"
                         >
-                          <ImageIcon size={18} /> Media
+                          <ImageIcon size={16} /> <span className="hidden xs:inline">Media</span>
                         </Button>
                         <input type="file" ref={postImageInputRef} onChange={handlePostImageChange} className="hidden" accept="image/*" />
-                        <Button variant="ghost" size="sm" className="rounded-xl text-accent hover:bg-accent/10 gap-2 font-bold px-4"><TrendingUp size={18} /> Trend</Button>
+                        <Button variant="ghost" size="sm" className="rounded-lg md:rounded-xl text-accent hover:bg-accent/10 gap-1 md:gap-2 font-bold px-2 md:px-4 text-xs md:text-sm">
+                          <TrendingUp size={16} /> <span className="hidden xs:inline">Trend</span>
+                        </Button>
                       </div>
                       <Button 
                         onClick={handleCreatePost}
                         disabled={isPosting || !postContent.trim()}
-                        className="rounded-xl px-8 bg-primary shadow-xl shadow-primary/30 hover:scale-105 active:scale-95 transition-all font-bold h-11"
+                        className="rounded-lg md:rounded-xl px-4 md:px-8 bg-primary shadow-lg shadow-primary/20 font-bold h-9 md:h-11 text-xs md:text-sm"
                       >
                         {isPosting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Post Now'}
                       </Button>
@@ -338,18 +323,15 @@ export default function RizerDashboard() {
 
                   <div className="space-y-4">
                     <div className="flex items-center justify-between px-1">
-                      <h2 className="font-headline font-bold text-xl tracking-tight">Recent Stories</h2>
-                      <span className="text-[10px] font-bold text-primary uppercase tracking-widest bg-primary/10 px-2 py-0.5 rounded-full">Live Now</span>
+                      <h2 className="font-headline font-bold text-lg md:text-xl tracking-tight">Recent Stories</h2>
+                      <span className="text-[9px] md:text-[10px] font-bold text-primary uppercase tracking-widest bg-primary/10 px-2 py-0.5 rounded-full">Live</span>
                     </div>
                     <Stories />
                   </div>
 
                   <div className="space-y-6">
                     <div className="flex items-center justify-between px-1">
-                      <h2 className="font-headline font-bold text-xl tracking-tight">Community Feed</h2>
-                      <div className="flex items-center gap-2 text-muted-foreground text-xs font-bold">
-                        <TrendingUp size={14} /> Newest First
-                      </div>
+                      <h2 className="font-headline font-bold text-lg md:text-xl tracking-tight">Community Feed</h2>
                     </div>
                     {posts.length > 0 ? (
                       <div className="space-y-6">
@@ -357,20 +339,16 @@ export default function RizerDashboard() {
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {[1, 2, 3].map((i) => (
+                        {[1, 2].map((i) => (
                           <Card key={i} className="p-6 border-none shadow-sm rounded-[2rem] space-y-4">
                             <div className="flex items-center gap-4">
-                              <Skeleton className="h-12 w-12 rounded-2xl" />
+                              <Skeleton className="h-10 w-10 rounded-xl" />
                               <div className="space-y-2">
                                 <Skeleton className="h-4 w-24" />
                                 <Skeleton className="h-3 w-16" />
                               </div>
                             </div>
                             <Skeleton className="h-20 w-full rounded-2xl" />
-                            <div className="flex gap-4">
-                              <Skeleton className="h-8 w-16 rounded-xl" />
-                              <Skeleton className="h-8 w-16 rounded-xl" />
-                            </div>
                           </Card>
                         ))}
                       </div>
@@ -384,7 +362,7 @@ export default function RizerDashboard() {
                   {!selectedChat ? (
                     <ChatList onSelectChat={setSelectedChat} />
                   ) : (
-                    <div className="flex-1">
+                    <div className="flex-1 fixed inset-0 z-[110] lg:relative lg:z-0 bg-background">
                       <ChatWindow 
                         chatId={selectedChat.id} 
                         chatName={selectedChat.name}
@@ -397,40 +375,40 @@ export default function RizerDashboard() {
               )}
 
               {activeTab === 'explore' && (
-                <div className="space-y-12 py-6 px-2">
-                   <div className="text-center space-y-6 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 p-12 rounded-[3rem] border border-white/20 shadow-inner">
-                      <h1 className="text-5xl font-headline font-bold tracking-tight">Explore the Verse</h1>
-                      <p className="text-muted-foreground text-lg max-w-lg mx-auto font-medium">Connect with global communities that match your passions and start collaborating instantly.</p>
+                <div className="space-y-8 md:space-y-12 py-4 md:py-6 px-1 md:px-2">
+                   <div className="text-center space-y-4 md:space-y-6 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 p-6 md:p-12 rounded-[2rem] md:rounded-[3rem] border border-white/20">
+                      <h1 className="text-3xl md:text-5xl font-headline font-bold tracking-tight">Explore</h1>
+                      <p className="text-muted-foreground text-sm md:text-lg max-w-lg mx-auto font-medium">Connect with global communities that match your passions.</p>
                       
-                      <div className="pt-4 flex justify-center gap-4">
+                      <div className="pt-2 md:pt-4 flex justify-center gap-2 md:gap-4">
                         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                           <DialogTrigger asChild>
-                            <Button className="rounded-2xl h-14 px-10 bg-primary shadow-2xl shadow-primary/20 gap-3 text-lg font-bold hover:scale-105 active:scale-95 transition-all">
-                              <PlusCircle size={24} /> Start Community
+                            <Button className="rounded-xl md:rounded-2xl h-10 md:h-14 px-4 md:px-10 bg-primary shadow-lg md:shadow-2xl shadow-primary/20 gap-2 md:gap-3 text-sm md:text-lg font-bold">
+                              <PlusCircle className="w-5 h-5 md:w-6 md:h-6" /> <span className="hidden xs:inline">New Space</span>
+                              <span className="xs:hidden">New</span>
                             </Button>
                           </DialogTrigger>
-                          <DialogContent className="rounded-[2.5rem] p-8 max-w-md border-none shadow-2xl">
+                          <DialogContent className="rounded-[1.5rem] md:rounded-[2.5rem] p-6 md:p-8 max-w-md border-none shadow-2xl">
                             <DialogHeader>
-                              <DialogTitle className="text-2xl font-headline font-bold">New Community</DialogTitle>
-                              <DialogDescription>Create a collaborative hub for your team, hobby, or project.</DialogDescription>
+                              <DialogTitle className="text-xl md:text-2xl font-headline font-bold">New Community</DialogTitle>
                             </DialogHeader>
-                            <div className="space-y-6 py-6">
+                            <div className="space-y-4 md:space-y-6 py-4 md:py-6">
                               <div className="space-y-2">
-                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Community Name</label>
+                                <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Name</label>
                                 <Input 
                                   value={newCommunity.name}
                                   onChange={(e) => setNewCommunity({ ...newCommunity, name: e.target.value })}
                                   placeholder="e.g. Creative Sandbox" 
-                                  className="rounded-2xl h-14 bg-muted/30 border-none px-5 font-bold" 
+                                  className="rounded-xl h-12 bg-muted/30 border-none px-4 font-bold" 
                                 />
                               </div>
                               <div className="space-y-2">
-                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">About</label>
+                                <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">About</label>
                                 <Textarea 
                                   value={newCommunity.description}
                                   onChange={(e) => setNewCommunity({ ...newCommunity, description: e.target.value })}
-                                  placeholder="Describe the goals of this group..." 
-                                  className="rounded-[2rem] min-h-[120px] bg-muted/30 border-none p-5" 
+                                  placeholder="Describe the goals..." 
+                                  className="rounded-xl min-h-[100px] bg-muted/30 border-none p-4" 
                                 />
                               </div>
                             </div>
@@ -438,57 +416,45 @@ export default function RizerDashboard() {
                               <Button 
                                 onClick={handleCreateCommunity}
                                 disabled={isCreatingCommunity || !newCommunity.name}
-                                className="w-full h-14 rounded-2xl text-lg font-bold shadow-xl shadow-primary/20"
+                                className="w-full h-12 rounded-xl text-lg font-bold"
                               >
                                 {isCreatingCommunity ? <Loader2 className="animate-spin" /> : 'Create Now'}
                               </Button>
                             </DialogFooter>
                           </DialogContent>
                         </Dialog>
-                        <Button variant="outline" className="h-14 px-8 rounded-2xl font-bold border-2 hover:bg-muted/50">Learn More</Button>
+                        <Button variant="outline" className="h-10 md:h-14 px-4 md:px-8 rounded-xl md:rounded-2xl font-bold border-2">More</Button>
                       </div>
                    </div>
 
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                      {communities.length > 0 ? communities.map(comm => (
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-8">
+                      {communities.map(comm => (
                         <Card 
                           key={comm.id} 
                           onClick={() => {
                             setSelectedCommunity(comm);
                             setActiveTab('community_detail');
                           }}
-                          className="p-8 border-none shadow-lg hover:shadow-2xl rounded-[2.5rem] group overflow-hidden relative cursor-pointer transition-all hover:-translate-y-2 bg-card/60 backdrop-blur-sm"
+                          className="p-6 md:p-8 border-none shadow-md hover:shadow-xl rounded-[1.5rem] md:rounded-[2.5rem] relative cursor-pointer transition-all hover:-translate-y-1 bg-card/60"
                         >
-                           <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:scale-125 transition-transform duration-1000">
-                             <LayoutGrid size={150} />
-                           </div>
-                           <div className="relative z-10 space-y-6">
-                              <div className="h-24 w-24 rounded-[2rem] overflow-hidden relative shadow-2xl ring-4 ring-primary/5">
-                                 <Image src={comm.icon} alt={comm.name} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                           <div className="relative z-10 space-y-4 md:space-y-6">
+                              <div className="h-16 w-16 md:h-24 md:w-24 rounded-xl md:rounded-[2rem] overflow-hidden relative shadow-lg">
+                                 <Image src={comm.icon} alt={comm.name} fill className="object-cover" />
                               </div>
-                              <div className="space-y-2">
-                                <h3 className="text-3xl font-bold font-headline tracking-tight">{comm.name}</h3>
-                                <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed font-medium">{comm.description || 'No description provided.'}</p>
+                              <div className="space-y-1 md:space-y-2">
+                                <h3 className="text-xl md:text-3xl font-bold font-headline truncate">{comm.name}</h3>
+                                <p className="text-xs md:text-sm text-muted-foreground line-clamp-2 leading-relaxed">{comm.description}</p>
                               </div>
-                              <div className="flex items-center gap-6 text-[11px] font-bold text-muted-foreground uppercase tracking-widest pt-2">
-                                 <span className="flex items-center gap-2"><Users size={16} className="text-primary" /> {comm.memberCount || 1} Members</span>
-                                 <span className="flex items-center gap-2"><Flame size={16} className="text-orange-500 animate-pulse" /> Active</span>
-                              </div>
-                              <Button className="w-full rounded-2xl h-14 text-lg font-bold shadow-lg shadow-primary/10">Enter Space</Button>
+                              <Button className="w-full rounded-xl md:rounded-2xl h-10 md:h-14 font-bold text-sm md:text-lg">Enter Space</Button>
                            </div>
                         </Card>
-                      )) : (
-                        <div className="col-span-full py-24 text-center space-y-4 opacity-40">
-                           <LayoutGrid size={64} className="mx-auto text-primary" />
-                           <p className="font-bold text-xl">Discovering new spaces...</p>
-                        </div>
-                      )}
+                      ))}
                    </div>
                 </div>
               )}
 
               {activeTab === 'community_detail' && selectedCommunity && (
-                <div className="h-full animate-in fade-in slide-in-from-right-4 duration-500">
+                <div className="h-full fixed inset-0 z-[110] lg:relative lg:z-0 bg-background animate-in fade-in duration-500">
                    <CommunityView 
                     community={selectedCommunity} 
                     onBack={() => {
@@ -500,181 +466,65 @@ export default function RizerDashboard() {
               )}
 
               {activeTab === 'games' && (
-                <div className="py-16 flex flex-col items-center gap-12 animate-in zoom-in-95">
+                <div className="py-8 md:py-16 flex flex-col items-center gap-8 md:gap-12 px-4">
                    <div className="text-center space-y-2">
-                     <h2 className="text-4xl font-headline font-bold">Rizer Arcade</h2>
-                     <p className="text-muted-foreground font-medium">Play, compete, and climb the global leaderboards.</p>
+                     <h2 className="text-2xl md:text-4xl font-headline font-bold">Rizer Arcade</h2>
+                     <p className="text-muted-foreground text-sm font-medium">Play and compete globally.</p>
                    </div>
                    <TicTacToe />
                 </div>
               )}
 
               {(activeTab === 'profile' || activeTab === 'settings') && (
-                <div className="space-y-12 animate-in fade-in slide-in-from-bottom-8 duration-500">
-                   <Card className="overflow-hidden border-none shadow-2xl rounded-[3rem] bg-card/60 backdrop-blur-md">
-                      <div className="h-64 bg-gradient-to-r from-primary via-blue-500 to-accent relative">
-                        <Image 
-                          src="https://picsum.photos/seed/rizer-banner/1200/400" 
-                          alt="Profile Banner"
-                          fill
-                          className="object-cover opacity-60"
-                          priority
-                        />
-                        <div className="absolute -bottom-16 left-12 flex items-end gap-8">
-                           <div className="h-40 w-40 rounded-[2.5rem] bg-card border-[10px] border-card shadow-2xl overflow-hidden relative group">
-                              <Image 
-                                src={editForm.photoURL || profile?.photoURL || "https://picsum.photos/seed/me/200/200"} 
-                                alt="Profile Avatar"
-                                fill
-                                className="object-cover"
-                                sizes="160px"
-                              />
+                <div className="space-y-6 md:space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                   <Card className="overflow-hidden border-none shadow-xl rounded-[1.5rem] md:rounded-[3rem] bg-card/60">
+                      <div className="h-40 md:h-64 bg-gradient-to-r from-primary to-accent relative">
+                        <Image src="https://picsum.photos/seed/rizer-banner/1200/400" alt="Banner" fill className="object-cover opacity-60" priority />
+                        <div className="absolute -bottom-10 md:-bottom-16 left-6 md:left-12">
+                           <div className="h-24 w-24 md:h-40 md:w-40 rounded-xl md:rounded-[2.5rem] bg-card border-[6px] md:border-[10px] border-card shadow-2xl overflow-hidden relative group">
+                              <Image src={editForm.photoURL || profile?.photoURL || "https://picsum.photos/seed/me/200/200"} alt="Avatar" fill className="object-cover" />
                               {isEditing && (
-                                <div 
-                                  onClick={() => profileFileInputRef.current?.click()}
-                                  className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white cursor-pointer opacity-0 group-hover:opacity-100 transition-all backdrop-blur-sm"
-                                >
-                                  <Camera size={32} />
-                                  <span className="text-[10px] font-bold mt-2 uppercase tracking-widest">Upload New</span>
+                                <div onClick={() => profileFileInputRef.current?.click()} className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white cursor-pointer opacity-0 group-hover:opacity-100 transition-all backdrop-blur-sm">
+                                  <Camera className="w-6 h-6 md:w-8 md:h-8" />
                                 </div>
                               )}
-                              <input 
-                                type="file" 
-                                ref={profileFileInputRef} 
-                                onChange={handleProfileFileChange} 
-                                className="hidden" 
-                                accept="image/*"
-                              />
+                              <input type="file" ref={profileFileInputRef} onChange={handleProfileFileChange} className="hidden" accept="image/*" />
                            </div>
                         </div>
                       </div>
-                      <div className="pt-24 pb-12 px-12 flex flex-col md:flex-row md:items-center justify-between gap-8">
-                         <div className="flex-1 space-y-6">
-                            {!isEditing ? (
-                              <div className="space-y-6">
-                                <div className="space-y-2">
-                                  <h2 className="font-headline font-bold text-5xl tracking-tight">{profile?.displayName || 'Rizer User'}</h2>
-                                  <div className="flex items-center gap-3">
-                                    <p className="text-primary font-bold text-2xl">@{profile?.username || 'user'}</p>
-                                    <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-                                    <p className="text-muted-foreground font-bold text-sm tracking-wide uppercase">{profile?.status || 'Active'}</p>
-                                  </div>
-                                </div>
-                                <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed font-medium">{profile?.bio || 'No bio yet. Tap edit to share your story with the verse!'}</p>
-                                <div className="flex flex-wrap gap-4 text-sm font-bold text-muted-foreground pt-2">
-                                   <span className="flex items-center gap-2 px-5 py-2.5 bg-muted/50 rounded-2xl"><MapPin size={16} className="text-primary" /> Web3 Native</span>
-                                   <span className="flex items-center gap-2 px-5 py-2.5 bg-muted/50 rounded-2xl"><Globe size={16} className="text-accent" /> rizer.chat/{profile?.username}</span>
-                                </div>
-                                <div className="flex flex-wrap gap-4 pt-6">
-                                  <Button onClick={() => setIsEditing(true)} className="rounded-2xl h-14 px-10 bg-primary hover:scale-105 active:scale-95 shadow-2xl shadow-primary/20 text-lg font-bold">Edit Profile</Button>
-                                  <Button variant="secondary" onClick={() => {
-                                     navigator.clipboard.writeText(profileUrl);
-                                     toast({ title: "Link Copied!" });
-                                  }} className="rounded-2xl h-14 px-8 gap-3 font-bold"><Share2 size={20} /> Share</Button>
-                                  <Button variant="ghost" onClick={() => setShowQr(!showQr)} className="rounded-2xl h-14 w-14 p-0"><QrCode size={24} /></Button>
-                                </div>
-
-                                {showQr && (
-                                  <div className="pt-8 animate-in zoom-in-95 fade-in duration-500">
-                                    <Card className="p-8 bg-white w-fit flex flex-col items-center gap-6 rounded-[2.5rem] shadow-2xl border-none">
-                                       <div className="relative h-56 w-56">
-                                          <Image src={qrCodeUrl} alt="QR" fill className="object-contain" />
-                                       </div>
-                                       <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">Scan to connect</p>
-                                    </Card>
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="space-y-8 max-w-2xl animate-in fade-in zoom-in-95 duration-300">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                  <div className="space-y-3">
-                                    <label className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest ml-1">Public Name</label>
-                                    <Input 
-                                      value={editForm.displayName} 
-                                      onChange={(e) => setEditForm({...editForm, displayName: e.target.value})}
-                                      className="rounded-2xl h-14 bg-muted/40 border-none px-5 font-bold text-lg"
-                                    />
-                                  </div>
-                                  <div className="space-y-3">
-                                    <label className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest ml-1">Unique Username</label>
-                                    <Input 
-                                      value={editForm.username} 
-                                      onChange={(e) => setEditForm({...editForm, username: e.target.value.toLowerCase()})}
-                                      className="rounded-2xl h-14 bg-muted/40 border-none px-5 font-bold text-lg text-primary"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="space-y-3">
-                                  <label className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest ml-1">About You</label>
-                                  <Textarea 
-                                    value={editForm.bio} 
-                                    onChange={(e) => setEditForm({...editForm, bio: e.target.value})}
-                                    className="rounded-[2rem] min-h-[160px] bg-muted/40 border-none p-6 font-medium leading-relaxed"
-                                    placeholder="Tell the community who you are..."
-                                  />
-                                </div>
-                                <div className="flex gap-4 pt-4">
-                                  <Button onClick={handleUpdateProfile} className="rounded-2xl h-14 px-12 bg-primary shadow-2xl shadow-primary/20 gap-3 font-bold text-lg"><Save size={20} /> Save Changes</Button>
-                                  <Button onClick={() => setIsEditing(false)} variant="ghost" className="rounded-2xl h-14 px-10 font-bold">Cancel</Button>
-                                </div>
-                              </div>
-                            )}
-                         </div>
+                      <div className="pt-14 md:pt-24 pb-8 md:pb-12 px-6 md:px-12 flex flex-col gap-6">
+                         {!isEditing ? (
+                           <div className="space-y-4 md:space-y-6">
+                             <div className="space-y-1">
+                               <h2 className="font-headline font-bold text-3xl md:text-5xl tracking-tight">{profile?.displayName || 'User'}</h2>
+                               <p className="text-primary font-bold text-lg md:text-2xl">@{profile?.username || 'user'}</p>
+                             </div>
+                             <p className="text-sm md:text-lg text-muted-foreground leading-relaxed">{profile?.bio || 'No bio yet.'}</p>
+                             <div className="flex flex-wrap gap-2 md:gap-4 pt-4">
+                               <Button onClick={() => setIsEditing(true)} className="rounded-xl md:rounded-2xl h-10 md:h-14 px-6 md:px-10 bg-primary font-bold text-sm md:text-lg">Edit Profile</Button>
+                               <Button variant="secondary" onClick={() => setShowQr(!showQr)} className="rounded-xl md:rounded-2xl h-10 md:h-14 w-10 md:w-14 p-0"><QrCode className="w-5 h-5 md:w-6 md:h-6" /></Button>
+                             </div>
+                             {showQr && (
+                               <div className="pt-4 flex justify-center">
+                                 <Card className="p-4 bg-white rounded-xl shadow-xl"><Image src={qrCodeUrl} alt="QR" width={200} height={200} /></Card>
+                               </div>
+                             )}
+                           </div>
+                         ) : (
+                           <div className="space-y-6 max-w-2xl">
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                               <Input value={editForm.displayName} onChange={(e) => setEditForm({...editForm, displayName: e.target.value})} placeholder="Display Name" className="rounded-xl h-12 font-bold" />
+                               <Input value={editForm.username} onChange={(e) => setEditForm({...editForm, username: e.target.value})} placeholder="Username" className="rounded-xl h-12 font-bold text-primary" />
+                             </div>
+                             <Textarea value={editForm.bio} onChange={(e) => setEditForm({...editForm, bio: e.target.value})} className="rounded-xl min-h-[120px]" placeholder="Tell us about you..." />
+                             <div className="flex gap-3">
+                               <Button onClick={handleUpdateProfile} className="rounded-xl h-12 px-8 bg-primary font-bold">Save</Button>
+                               <Button onClick={() => setIsEditing(false)} variant="ghost" className="rounded-xl h-12 px-6 font-bold">Cancel</Button>
+                             </div>
+                           </div>
+                         )}
                       </div>
                    </Card>
-
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-12">
-                      <Card className="p-10 space-y-8 border-none shadow-xl rounded-[3rem] bg-card/50">
-                         <div className="flex items-center gap-5">
-                            <div className="bg-primary/10 p-4 rounded-[1.5rem] text-primary shadow-inner"><Shield size={28} /></div>
-                            <div>
-                              <h3 className="font-headline font-bold text-2xl">Security Center</h3>
-                              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Protect your presence</p>
-                            </div>
-                         </div>
-                         <div className="space-y-6">
-                            {[
-                              { label: 'Public Discovery', sub: 'Others can find you via search' },
-                              { label: 'Private Messages', sub: 'Allow only friends to DM you' },
-                              { label: 'Live Status', sub: 'Show friends when you are active' }
-                            ].map((item, idx) => (
-                              <div key={idx} className="flex items-center justify-between p-5 bg-muted/20 rounded-[1.75rem] border border-white/10">
-                                 <div>
-                                    <p className="text-sm font-bold">{item.label}</p>
-                                    <p className="text-[10px] text-muted-foreground font-medium">{item.sub}</p>
-                                 </div>
-                                 <Switch defaultChecked />
-                              </div>
-                            ))}
-                         </div>
-                      </Card>
-
-                      <Card className="p-10 space-y-8 border-none shadow-xl rounded-[3rem] bg-card/50">
-                         <div className="flex items-center gap-5">
-                            <div className="bg-accent/10 p-4 rounded-[1.5rem] text-accent shadow-inner"><Bell size={28} /></div>
-                            <div>
-                              <h3 className="font-headline font-bold text-2xl">Smart Alerts</h3>
-                              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Stay in the loop</p>
-                            </div>
-                         </div>
-                         <div className="space-y-6">
-                            {[
-                              { label: 'Direct Mentions', sub: 'Notify when you are tagged' },
-                              { label: 'Friend Updates', sub: 'New posts from your circle' },
-                              { label: 'Community Buzz', sub: 'Alerts from joined spaces' }
-                            ].map((item, idx) => (
-                              <div key={idx} className="flex items-center justify-between p-5 bg-muted/20 rounded-[1.75rem] border border-white/10">
-                                 <div>
-                                    <p className="text-sm font-bold">{item.label}</p>
-                                    <p className="text-[10px] text-muted-foreground font-medium">{item.sub}</p>
-                                 </div>
-                                 <Switch defaultChecked />
-                              </div>
-                            ))}
-                         </div>
-                      </Card>
-                   </div>
                 </div>
               )}
 
@@ -684,6 +534,8 @@ export default function RizerDashboard() {
         
         <RightSidebar />
       </div>
+      
+      <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
     </div>
   );
 }
