@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "user-1",
+      "description": "User profile avatar 1",
+      "imageUrl": "https://picsum.photos/seed/user1/150/150",
+      "imageHint": "user profile avatar"
+    },
+    {
+      "id": "user-2",
+      "description": "User profile avatar 2",
+      "imageUrl": "https://picsum.photos/seed/user2/150/150",
+      "imageHint": "user profile avatar"
+    },
+    {
+      "id": "post-1",
+      "description": "Feed post image 1",
+      "imageUrl": "https://picsum.photos/seed/post1/800/600",
+      "imageHint": "social media post"
+    },
+    {
+      "id": "post-2",
+      "description": "Feed post image 2",
+      "imageUrl": "https://picsum.photos/seed/post2/800/1000",
+      "imageHint": "travel photo"
+    },
+    {
+      "id": "community-1",
+      "description": "Community banner 1",
+      "imageUrl": "https://picsum.photos/seed/comm1/1200/400",
+      "imageHint": "gaming community"
+    },
+    {
+      "id": "story-1",
+      "description": "Story image 1",
+      "imageUrl": "https://picsum.photos/seed/story1/400/700",
+      "imageHint": "lifestyle story"
+    }
+  ]
 }
