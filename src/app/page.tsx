@@ -9,6 +9,7 @@ import { RightSidebar } from '@/components/layout/RightSidebar';
 import { Stories } from '@/components/feed/Stories';
 import { PostCard } from '@/components/feed/PostCard';
 import { ChatWindow } from '@/components/chat/ChatWindow';
+import { ChatList } from '@/components/chat/ChatList';
 import { TicTacToe } from '@/components/games/TicTacToe';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -23,8 +24,8 @@ import {
   Settings as SettingsIcon,
   Shield,
   Bell,
-  Palette,
-  X
+  X,
+  MessageCircle
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,7 @@ export default function RizerDashboard() {
   const [isPosting, setIsPosting] = useState(false);
   const [posts, setPosts] = useState<any[]>([]);
   const [isEditing, setIsEditing] = useState(false);
+  const [selectedChat, setSelectedChat] = useState<{id: string, name: string, photo: string} | null>(null);
   const [editForm, setEditForm] = useState({ 
     displayName: '', 
     username: '', 
@@ -162,11 +164,14 @@ export default function RizerDashboard() {
       <Navbar />
       
       <div className="flex-1 flex w-full max-w-[1920px] mx-auto overflow-hidden">
-        <LeftSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+        <LeftSidebar activeTab={activeTab} setActiveTab={(tab) => {
+          setActiveTab(tab);
+          if (tab !== 'messages') setSelectedChat(null);
+        }} />
         
         <main className="flex-1 flex flex-col h-[calc(100vh-64px)] overflow-hidden">
           <ScrollArea className="flex-1">
-            <div className="max-w-3xl mx-auto w-full p-4 md:p-6 space-y-8">
+            <div className={activeTab === 'messages' ? "h-full" : "max-w-3xl mx-auto w-full p-4 md:p-6 space-y-8"}>
               
               {activeTab === 'home' && (
                 <>
@@ -230,8 +235,19 @@ export default function RizerDashboard() {
               )}
 
               {activeTab === 'messages' && (
-                <div className="max-w-full">
-                   <ChatWindow chatId="global" />
+                <div className="flex h-full animate-in fade-in duration-300">
+                  {!selectedChat ? (
+                    <ChatList onSelectChat={setSelectedChat} />
+                  ) : (
+                    <div className="flex-1">
+                      <ChatWindow 
+                        chatId={selectedChat.id} 
+                        chatName={selectedChat.name}
+                        chatPhoto={selectedChat.photo}
+                        onBack={() => setSelectedChat(null)} 
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 

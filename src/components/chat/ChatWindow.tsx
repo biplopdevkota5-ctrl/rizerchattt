@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, useRef, useEffect } from 'react';
 import { 
@@ -32,7 +33,14 @@ import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
-export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => void }) {
+interface ChatWindowProps {
+  chatId: string;
+  chatName?: string;
+  chatPhoto?: string;
+  onBack?: () => void;
+}
+
+export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowProps) {
   const { user, profile } = useAuth();
   const { toast } = useToast();
   const [messages, setMessages] = useState<any[]>([]);
@@ -112,34 +120,34 @@ export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => 
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] bg-card border-x rounded-none md:rounded-[2.5rem] overflow-hidden shadow-2xl border-none">
+    <div className="flex flex-col h-full bg-card overflow-hidden border-none">
       {/* Header */}
       <div className="h-20 border-b flex items-center justify-between px-6 bg-background/50 backdrop-blur-xl z-10">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" className="md:hidden rounded-2xl" onClick={onBack}>
+          <Button variant="ghost" size="icon" className="rounded-2xl" onClick={onBack}>
             <ChevronLeft size={24} />
           </Button>
           <div className="relative">
             <Avatar className="h-12 w-12 border-2 border-primary/20 rounded-2xl">
-              <AvatarImage src={`https://picsum.photos/seed/${chatId}/200/200`} className="object-cover" />
+              <AvatarImage src={chatPhoto || `https://picsum.photos/seed/${chatId}/200/200`} className="object-cover" />
               <AvatarFallback>RC</AvatarFallback>
             </Avatar>
             <span className="absolute bottom-0 right-0 h-3.5 w-3.5 bg-green-500 rounded-full border-4 border-background" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <p className="text-sm font-bold">Global Community Chat</p>
+              <p className="text-sm font-bold truncate max-w-[150px] md:max-w-none">{chatName || 'Direct Message'}</p>
               <Lock size={12} className="text-muted-foreground/50" />
             </div>
             <div className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
-              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Live Connection</p>
+              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Active Now</p>
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1 md:gap-3">
-          <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl"><Phone size={22} /></Button>
-          <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl"><Video size={22} /></Button>
+          <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl hidden sm:flex"><Phone size={22} /></Button>
+          <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl hidden sm:flex"><Video size={22} /></Button>
           <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl"><MoreVertical size={22} /></Button>
         </div>
       </div>
@@ -161,9 +169,6 @@ export function ChatWindow({ chatId, onBack }: { chatId: string, onBack?: () => 
                 m.senderId === user?.uid ? "ml-auto items-end" : "items-start"
               )}
             >
-              <div className="flex items-center gap-2 mb-1.5 px-1">
-                {m.senderId !== user?.uid && <span className="text-[10px] font-extrabold text-primary uppercase tracking-tighter">{m.senderName}</span>}
-              </div>
               <div className={cn(
                 "p-4 rounded-[1.5rem] text-sm shadow-xl relative group transition-all hover:scale-[1.01]",
                 m.senderId === user?.uid 
