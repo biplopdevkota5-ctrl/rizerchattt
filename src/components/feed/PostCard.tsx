@@ -1,21 +1,24 @@
-import { Post } from '@/types';
 import { Heart, MessageCircle, Share2, Bookmark, MoreHorizontal } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 
-export function PostCard({ post }: { post: Post }) {
+export function PostCard({ post }: { post: any }) {
+  const displayTime = post.timestamp?.toDate 
+    ? post.timestamp.toDate().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : post.timestamp || 'Just now';
+
   return (
     <Card className="overflow-hidden border-none shadow-sm hover:shadow-md transition-shadow">
       <CardHeader className="p-4 flex flex-row items-center justify-between space-y-0">
         <div className="flex items-center gap-3">
           <Avatar className="h-10 w-10 ring-2 ring-muted p-0.5">
-            <AvatarImage src={post.author.avatarUrl} />
-            <AvatarFallback>{post.author.username[0]}</AvatarFallback>
+            <AvatarImage src={post.author?.avatarUrl} />
+            <AvatarFallback>{post.author?.username?.[0]}</AvatarFallback>
           </Avatar>
           <div>
-            <p className="text-sm font-bold hover:text-primary transition-colors cursor-pointer">{post.author.username}</p>
-            <p className="text-[10px] text-muted-foreground">{post.timestamp}</p>
+            <p className="text-sm font-bold hover:text-primary transition-colors cursor-pointer">{post.author?.username}</p>
+            <p className="text-[10px] text-muted-foreground">{displayTime}</p>
           </div>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
@@ -45,7 +48,7 @@ export function PostCard({ post }: { post: Post }) {
             </button>
             <button className="flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors">
               <MessageCircle size={20} />
-              <span className="text-xs font-semibold">{post.comments.length}</span>
+              <span className="text-xs font-semibold">{post.comments?.length || 0}</span>
             </button>
             <button className="flex items-center gap-1.5 text-muted-foreground hover:text-accent transition-colors">
               <Share2 size={20} />
@@ -56,7 +59,7 @@ export function PostCard({ post }: { post: Post }) {
           </button>
         </div>
         
-        {post.comments.length > 0 && (
+        {post.comments?.length > 0 && (
           <div className="bg-muted/30 p-3 rounded-xl w-full">
             <div className="flex items-start gap-2">
               <span className="text-xs font-bold text-primary">{post.comments[0].authorName}</span>

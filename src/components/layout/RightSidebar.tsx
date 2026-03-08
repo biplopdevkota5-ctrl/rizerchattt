@@ -1,4 +1,3 @@
-
 "use client";
 import { useEffect, useState } from 'react';
 import { db } from '@/firebase/config';
@@ -14,11 +13,8 @@ export function RightSidebar() {
   const { user } = useAuth();
 
   useEffect(() => {
-    // Fetch real users from Firestore, excluding the current user
-    const q = user 
-      ? query(collection(db, 'users'), where('uid', '!=', user.uid), limit(10))
-      : query(collection(db, 'users'), limit(10));
-
+    if (!user) return;
+    const q = query(collection(db, 'users'), where('uid', '!=', user.uid), limit(10));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const users = snapshot.docs.map(doc => doc.data());
       setOnlineUsers(users);

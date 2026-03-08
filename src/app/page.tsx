@@ -1,6 +1,5 @@
-
 "use client";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { AuthPage } from '@/components/auth/AuthPage';
 import { Navbar } from '@/components/layout/Navbar';
@@ -10,16 +9,56 @@ import { Stories } from '@/components/feed/Stories';
 import { PostCard } from '@/components/feed/PostCard';
 import { ChatWindow } from '@/components/chat/ChatWindow';
 import { TicTacToe } from '@/components/games/TicTacToe';
-import { mockPosts } from '@/lib/mock-data';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Image as ImageIcon, Video, FileText, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { db } from '@/firebase/config';
+import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from 'firebase/firestore';
 
 export default function RizerDashboard() {
   const [activeTab, setActiveTab] = useState('home');
+  const [postContent, setPostContent] = useState('');
+  const [isPosting, setIsPosting] = useState(false);
+  const [posts, setPosts] = useState<any[]>([]);
   const { user, profile, loading } = useAuth();
+
+  useEffect(() => {
+    if (!user) return;
+    const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetchedPosts = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setPosts(fetchedPosts);
+    });
+    return () => unsubscribe();
+  }, [user]);
+
+  const handleCreatePost = async () => {
+    if (!postContent.trim() || !user) return;
+    setIsPosting(true);
+    try {
+      await addDoc(collection(db, 'posts'), {
+        authorId: user.uid,
+        author: {
+           username: profile?.displayName || 'Anonymous',
+           avatarUrl: profile?.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`
+        },
+        content: postContent,
+        likes: 0,
+        comments: [],
+        timestamp: serverTimestamp(),
+      });
+      setPostContent('');
+    } catch (error) {
+      console.error("Error creating post:", error);
+    } finally {
+      setIsPosting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -46,7 +85,6 @@ export default function RizerDashboard() {
               
               {activeTab === 'home' && (
                 <>
-                  {/* Create Post */}
                   <Card className="p-4 border-none shadow-sm space-y-4">
                     <div className="flex gap-4">
                       <div className="h-10 w-10 rounded-full overflow-hidden shrink-0">
@@ -54,8 +92,10 @@ export default function RizerDashboard() {
                       </div>
                       <div className="flex-1">
                         <textarea 
+                          value={postContent}
+                          onChange={(e) => setPostContent(e.target.value)}
                           className="w-full bg-muted/50 border-none rounded-2xl p-4 text-sm focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all"
-                          placeholder={`What's happening, ${profile?.displayName || 'Biplop'}?`}
+                          placeholder={`What's happening, ${profile?.displayName?.split(' ')[0] || 'there'}?`}
                           rows={2}
                         />
                       </div>
@@ -64,19 +104,22 @@ export default function RizerDashboard() {
                       <div className="flex gap-2">
                         <Button variant="ghost" size="sm" className="rounded-full text-primary hover:bg-primary/10 gap-2"><ImageIcon size={18} /> Photo</Button>
                         <Button variant="ghost" size="sm" className="rounded-full text-accent hover:bg-accent/10 gap-2"><Video size={18} /> Video</Button>
-                        <Button variant="ghost" size="sm" className="rounded-full text-orange-500 hover:bg-orange-500/10 gap-2"><FileText size={18} /> File</Button>
                       </div>
-                      <Button className="rounded-xl px-6 bg-primary shadow-lg shadow-primary/30">Post</Button>
+                      <Button 
+                        onClick={handleCreatePost}
+                        disabled={isPosting || !postContent.trim()}
+                        className="rounded-xl px-6 bg-primary shadow-lg shadow-primary/30"
+                      >
+                        {isPosting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Post'}
+                      </Button>
                     </div>
                   </Card>
 
-                  {/* Stories */}
                   <div className="space-y-4">
                     <h2 className="font-headline font-bold text-xl px-1">Stories</h2>
                     <Stories />
                   </div>
 
-                  {/* Feed */}
                   <div className="space-y-6">
                     <div className="flex items-center justify-between px-1">
                       <h2 className="font-headline font-bold text-xl">Recent Activity</h2>
@@ -87,9 +130,15 @@ export default function RizerDashboard() {
                         </TabsList>
                       </Tabs>
                     </div>
-                    {mockPosts.map((post) => (
-                      <PostCard key={post.id} post={post} />
-                    ))}
+                    {posts.length > 0 ? (
+                      posts.map((post) => (
+                        <PostCard key={post.id} post={post} />
+                      ))
+                    ) : (
+                      <div className="text-center py-20 bg-muted/20 rounded-3xl border border-dashed">
+                        <p className="text-muted-foreground">No posts yet. Be the first to share something!</p>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -121,7 +170,7 @@ export default function RizerDashboard() {
                          <div>
                             <h2 className="font-headline font-bold text-3xl">{profile?.displayName}</h2>
                             <p className="text-muted-foreground font-medium">{profile?.email}</p>
-                            <p className="mt-4 text-sm max-w-lg">Active Rizer Chat user since {new Date(profile?.createdAt).toLocaleDateString()}.</p>
+                            <p className="mt-4 text-sm max-w-lg">Active Rizer Chat user since {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : 'recently'}.</p>
                          </div>
                       </div>
                    </Card>
