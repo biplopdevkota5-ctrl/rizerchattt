@@ -1,3 +1,4 @@
+
 "use client";
 import { 
   Home, 
@@ -12,7 +13,6 @@ import {
   Flame
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
 
 const navItems = [
   { id: 'home', icon: Home, label: 'Home', color: 'text-primary' },
@@ -61,19 +61,9 @@ export function LeftSidebar({ activeTab, setActiveTab }: LeftSidebarProps) {
         ))}
       </div>
 
-      <div className="mt-auto border-t pt-6">
-        <div className="bg-gradient-to-br from-primary/10 to-accent/10 rounded-2xl p-4 border border-primary/10">
-          <p className="text-sm font-semibold mb-1">Go Premium</p>
-          <p className="text-xs text-muted-foreground mb-3">Unlock exclusive themes and unlimited storage.</p>
-          <button className="w-full py-2 bg-primary text-white text-xs font-bold rounded-lg hover:brightness-110 transition-all">
-            Upgrade Now
-          </button>
-        </div>
-      </div>
-      
-      <div className="text-[10px] text-muted-foreground text-center mt-4 pb-4">
+      <div className="mt-auto border-t pt-6 text-[10px] text-muted-foreground text-center pb-4">
         Developed by Biplop Devkota<br/>
-        &copy; 2024 Rizer Chat v1.0.4
+        &copy; 2024 Rizer Chat v1.1.0
       </div>
     </aside>
   );

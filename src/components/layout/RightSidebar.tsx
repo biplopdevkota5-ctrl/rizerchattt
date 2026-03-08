@@ -2,33 +2,35 @@
 "use client";
 import { useEffect, useState } from 'react';
 import { db } from '@/firebase/config';
-import { collection, query, limit, onSnapshot, where, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, limit, onSnapshot, where, doc, setDoc, serverTimestamp, getDocs } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Users2, UserPlus, Check } from 'lucide-react';
+import { Search, UserPlus, Check, Loader2, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import Image from 'next/image';
 
 export function RightSidebar() {
   const [onlineUsers, setOnlineUsers] = useState<any[]>([]);
   const [friends, setFriends] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  
   const { user } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
     if (!user) return;
     
-    // Optimized: Fetch users who are NOT the current user, limited to 10
-    const q = query(collection(db, 'users'), where('uid', '!=', user.uid), limit(10));
+    const q = query(collection(db, 'users'), where('uid', '!=', user.uid), limit(5));
     const unsubscribeUsers = onSnapshot(q, (snapshot) => {
       const users = snapshot.docs.map(doc => doc.data());
       setOnlineUsers(users);
     });
 
-    // Fetch current user's friends list
     const friendsRef = collection(db, 'users', user.uid, 'friends');
     const unsubscribeFriends = onSnapshot(friendsRef, (snapshot) => {
       const friendsList = snapshot.docs.map(doc => doc.id);
@@ -41,6 +43,32 @@ export function RightSidebar() {
     };
   }, [user]);
 
+  const handleSearch = async () => {
+    if (!searchQuery.trim() || !user) return;
+    setIsSearching(true);
+    try {
+      const q = query(
+        collection(db, 'users'), 
+        where('username', '==', searchQuery.toLowerCase().trim()),
+        limit(1)
+      );
+      const querySnapshot = await getDocs(q);
+      const results = querySnapshot.docs.map(doc => doc.data());
+      setSearchResults(results);
+      if (results.length === 0) {
+        toast({
+          title: "Not Found",
+          description: "No user found with that username.",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
   const handleAddFriend = async (friendId: string, friendName: string) => {
     if (!user) return;
     try {
@@ -52,6 +80,8 @@ export function RightSidebar() {
         title: "Friend Added",
         description: `You are now friends with ${friendName}!`,
       });
+      setSearchResults([]);
+      setSearchQuery('');
     } catch (error) {
       console.error("Error adding friend:", error);
     }
@@ -59,9 +89,59 @@ export function RightSidebar() {
 
   return (
     <aside className="w-80 border-l bg-card hidden xl:flex flex-col h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar p-6 sticky top-16 gap-8">
+      {/* Search Section */}
+      <div className="space-y-4">
+        <h3 className="font-headline font-bold text-lg">Find People</h3>
+        <div className="relative">
+          <Input 
+            placeholder="Search username..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            className="pr-10 rounded-xl"
+          />
+          <button 
+            onClick={handleSearch}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+          >
+            {isSearching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+          </button>
+        </div>
+
+        {searchResults.length > 0 && (
+          <Card className="p-3 space-y-3 bg-primary/5 border-primary/20 relative">
+             <button onClick={() => setSearchResults([])} className="absolute top-2 right-2 text-muted-foreground hover:text-foreground">
+               <X size={14} />
+             </button>
+             <p className="text-[10px] font-bold text-primary uppercase">Search Result</p>
+             {searchResults.map((u) => (
+               <div key={u.uid} className="flex items-center gap-3">
+                 <Avatar className="h-8 w-8">
+                   <AvatarImage src={u.photoURL} />
+                   <AvatarFallback>{u.displayName?.[0]}</AvatarFallback>
+                 </Avatar>
+                 <div className="flex-1 min-w-0">
+                   <p className="text-xs font-bold truncate">{u.displayName}</p>
+                   <p className="text-[9px] text-muted-foreground">@{u.username}</p>
+                 </div>
+                 <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    className="h-7 w-7 rounded-full p-0"
+                    onClick={() => handleAddFriend(u.uid, u.displayName)}
+                    disabled={friends.includes(u.uid) || u.uid === user?.uid}
+                  >
+                    {friends.includes(u.uid) ? <Check size={14} className="text-primary" /> : <UserPlus size={14} />}
+                  </Button>
+               </div>
+             ))}
+          </Card>
+        )}
+      </div>
+
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-headline font-bold text-lg">Real People</h3>
+          <h3 className="font-headline font-bold text-lg">Recommended</h3>
           <Badge variant="secondary" className="font-mono">{onlineUsers.length}</Badge>
         </div>
         <div className="space-y-4">
@@ -76,7 +156,7 @@ export function RightSidebar() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold truncate group-hover:text-primary transition-colors">{u.displayName}</p>
-                <p className="text-[10px] text-muted-foreground capitalize">{u.status || 'Online'}</p>
+                <p className="text-[10px] text-muted-foreground capitalize">@{u.username}</p>
               </div>
               {friends.includes(u.uid) ? (
                 <div className="text-primary bg-primary/10 p-1.5 rounded-full">
@@ -94,39 +174,17 @@ export function RightSidebar() {
               )}
             </div>
           ))}
-          {onlineUsers.length === 0 && (
-            <p className="text-xs text-muted-foreground italic">No other users found yet.</p>
-          )}
         </div>
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-headline font-bold text-lg">Active Communities</h3>
-          <Users2 size={18} className="text-muted-foreground" />
-        </div>
-        <Card className="p-4 border-dashed border-2 hover:bg-muted/50 transition-colors cursor-pointer group">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary/10 p-2 rounded-lg text-primary group-hover:scale-110 transition-transform">
-              <Plus size={20} />
-            </div>
-            <div>
-              <p className="text-sm font-bold">Discover More</p>
-              <p className="text-xs text-muted-foreground">Find groups you love</p>
-            </div>
-          </div>
-        </Card>
       </div>
       
-      <Card className="bg-primary text-primary-foreground p-5 rounded-3xl mt-4 relative overflow-hidden">
+      <Card className="bg-primary text-primary-foreground p-5 rounded-3xl mt-auto relative overflow-hidden">
         <div className="relative z-10">
-          <p className="font-headline font-bold text-lg mb-1">Invite Friends</p>
-          <p className="text-xs opacity-90 mb-4">Share Rizer Chat with your friends and get rewarded.</p>
+          <p className="font-headline font-bold text-lg mb-1">Spread the Word</p>
+          <p className="text-xs opacity-90 mb-4">Rizer is better with friends. Invite yours today!</p>
           <button className="bg-white text-primary px-4 py-2 rounded-xl text-xs font-bold hover:bg-opacity-90 transition-all">
             Share Link
           </button>
         </div>
-        <div className="absolute -right-4 -bottom-4 bg-white/10 w-24 h-24 rounded-full blur-2xl" />
       </Card>
     </aside>
   );

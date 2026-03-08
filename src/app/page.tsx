@@ -1,6 +1,6 @@
 
 "use client";
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { AuthPage } from '@/components/auth/AuthPage';
 import { Navbar } from '@/components/layout/Navbar';
@@ -12,11 +12,24 @@ import { ChatWindow } from '@/components/chat/ChatWindow';
 import { TicTacToe } from '@/components/games/TicTacToe';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Image as ImageIcon, Video, Loader2, User as UserIcon, MapPin, Globe, Save } from 'lucide-react';
+import { 
+  Image as ImageIcon, 
+  Video, 
+  Loader2, 
+  MapPin, 
+  Globe, 
+  Save, 
+  Camera,
+  Settings as SettingsIcon,
+  Shield,
+  Bell,
+  Palette
+} from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { db } from '@/firebase/config';
 import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc, limit } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -28,10 +41,17 @@ export default function RizerDashboard() {
   const [isPosting, setIsPosting] = useState(false);
   const [posts, setPosts] = useState<any[]>([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ displayName: '', bio: '', status: '' });
+  const [editForm, setEditForm] = useState({ 
+    displayName: '', 
+    username: '', 
+    bio: '', 
+    status: '', 
+    photoURL: '' 
+  });
   
   const { user, profile, loading } = useAuth();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -50,8 +70,10 @@ export default function RizerDashboard() {
     if (profile) {
       setEditForm({
         displayName: profile.displayName || '',
+        username: profile.username || '',
         bio: profile.bio || '',
-        status: profile.status || 'online'
+        status: profile.status || 'online',
+        photoURL: profile.photoURL || ''
       });
     }
   }, [profile]);
@@ -63,7 +85,7 @@ export default function RizerDashboard() {
       addDoc(collection(db, 'posts'), {
         authorId: user.uid,
         author: {
-           username: profile?.displayName || 'Anonymous',
+           username: profile?.username || 'user',
            avatarUrl: profile?.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`
         },
         content: postContent,
@@ -79,11 +101,23 @@ export default function RizerDashboard() {
     }
   }, [postContent, user, profile]);
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setEditForm(prev => ({ ...prev, photoURL: reader.result as string }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleUpdateProfile = async () => {
     if (!user) return;
     try {
       await updateDoc(doc(db, 'users', user.uid), {
         ...editForm,
+        username: editForm.username.toLowerCase().replace(/\s/g, ''),
         updatedAt: serverTimestamp()
       });
       setIsEditing(false);
@@ -95,7 +129,7 @@ export default function RizerDashboard() {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to update profile.",
+        description: "Failed to update profile. Username might be taken.",
       });
     }
   };
@@ -104,12 +138,8 @@ export default function RizerDashboard() {
     <PostCard key={post.id} post={post} />
   )), [posts]);
 
-  // Non-blocking authentication check
-  if (!user && !loading) {
-    return <AuthPage />;
-  }
+  if (!user && !loading) return <AuthPage />;
 
-  // Still loading auth but we want to avoid a white screen/stuck spinner
   if (!user && loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-4">
@@ -178,12 +208,6 @@ export default function RizerDashboard() {
                   <div className="space-y-6">
                     <div className="flex items-center justify-between px-1">
                       <h2 className="font-headline font-bold text-xl">Recent Activity</h2>
-                      <Tabs defaultValue="all" className="w-auto">
-                        <TabsList className="bg-muted/50 rounded-lg">
-                          <TabsTrigger value="all" className="text-xs">All Posts</TabsTrigger>
-                          <TabsTrigger value="following" className="text-xs">Following</TabsTrigger>
-                        </TabsList>
-                      </Tabs>
                     </div>
                     {posts.length > 0 ? (
                       <div className="space-y-6">
@@ -204,13 +228,13 @@ export default function RizerDashboard() {
                 </div>
               )}
 
-              {activeTab === 'games' && ( activeTab === 'games' && 
+              {activeTab === 'games' && (
                 <div className="py-12 flex flex-col items-center gap-12">
                    <TicTacToe />
                 </div>
               )}
 
-              {activeTab === 'profile' && (
+              {(activeTab === 'profile' || activeTab === 'settings') && (
                 <div className="space-y-8">
                    <Card className="overflow-hidden border-none shadow-xl">
                       <div className="h-48 bg-gradient-to-r from-primary to-accent relative">
@@ -219,16 +243,31 @@ export default function RizerDashboard() {
                           alt="Profile Banner"
                           fill
                           className="object-cover opacity-50"
-                          priority
                         />
                         <div className="absolute -bottom-12 left-8 flex items-end gap-6">
-                           <div className="h-32 w-32 rounded-3xl bg-card border-4 border-card shadow-2xl overflow-hidden ring-4 ring-primary/20 relative">
+                           <div className="h-32 w-32 rounded-3xl bg-card border-4 border-card shadow-2xl overflow-hidden ring-4 ring-primary/20 relative group">
                               <Image 
-                                src={profile?.photoURL || "https://picsum.photos/seed/me/200/200"} 
+                                src={editForm.photoURL || profile?.photoURL || "https://picsum.photos/seed/me/200/200"} 
                                 alt="Profile Avatar"
                                 fill
                                 className="object-cover"
                                 sizes="128px"
+                              />
+                              {isEditing && (
+                                <div 
+                                  onClick={() => fileInputRef.current?.click()}
+                                  className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-white cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                  <Camera size={24} />
+                                  <span className="text-[10px] font-bold mt-1">Change</span>
+                                </div>
+                              )}
+                              <input 
+                                type="file" 
+                                ref={fileInputRef} 
+                                onChange={handleFileChange} 
+                                className="hidden" 
+                                accept="image/*"
                               />
                            </div>
                         </div>
@@ -239,24 +278,40 @@ export default function RizerDashboard() {
                               <>
                                 <div>
                                   <h2 className="font-headline font-bold text-3xl">{profile?.displayName || 'Unknown User'}</h2>
-                                  <p className="text-muted-foreground font-medium">{profile?.email || 'Loading email...'}</p>
+                                  <p className="text-primary font-bold">@{profile?.username || 'user'}</p>
+                                  <p className="text-muted-foreground font-medium text-sm">{profile?.email}</p>
                                 </div>
                                 <p className="text-sm max-w-lg italic">"{profile?.bio || 'No bio yet...'}"</p>
                                 <div className="flex gap-4 text-xs text-muted-foreground">
                                    <span className="flex items-center gap-1"><MapPin size={14} /> Earth</span>
-                                   <span className="flex items-center gap-1"><Globe size={14} /> rizer.chat/{profile?.displayName?.toLowerCase().replace(/\s/g, '_') || 'user'}</span>
+                                   <span className="flex items-center gap-1"><Globe size={14} /> rizer.chat/{profile?.username}</span>
                                 </div>
-                                <Button onClick={() => setIsEditing(true)} variant="outline" className="rounded-xl">Edit Profile</Button>
+                                <div className="flex gap-2">
+                                  <Button onClick={() => setIsEditing(true)} variant="outline" className="rounded-xl">Edit Profile</Button>
+                                  <Button variant="ghost" className="rounded-xl gap-2"><SettingsIcon size={16} /> Advanced Settings</Button>
+                                </div>
                               </>
                             ) : (
-                              <div className="space-y-4 max-w-md">
-                                <div className="space-y-2">
-                                  <label className="text-xs font-bold uppercase text-muted-foreground">Display Name</label>
-                                  <Input 
-                                    value={editForm.displayName} 
-                                    onChange={(e) => setEditForm({...editForm, displayName: e.target.value})}
-                                    className="rounded-xl"
-                                  />
+                              <div className="space-y-6 max-w-md">
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase text-muted-foreground">Display Name</label>
+                                    <Input 
+                                      value={editForm.displayName} 
+                                      onChange={(e) => setEditForm({...editForm, displayName: e.target.value})}
+                                      className="rounded-xl"
+                                      placeholder="John Doe"
+                                    />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <label className="text-xs font-bold uppercase text-muted-foreground">Username</label>
+                                    <Input 
+                                      value={editForm.username} 
+                                      onChange={(e) => setEditForm({...editForm, username: e.target.value.toLowerCase()})}
+                                      className="rounded-xl"
+                                      placeholder="johndoe"
+                                    />
+                                  </div>
                                 </div>
                                 <div className="space-y-2">
                                   <label className="text-xs font-bold uppercase text-muted-foreground">Bio</label>
@@ -268,7 +323,7 @@ export default function RizerDashboard() {
                                   />
                                 </div>
                                 <div className="space-y-2">
-                                  <label className="text-xs font-bold uppercase text-muted-foreground">Status</label>
+                                  <label className="text-xs font-bold uppercase text-muted-foreground">Status Message</label>
                                   <select 
                                     className="w-full h-10 px-3 rounded-xl border bg-background"
                                     value={editForm.status}
@@ -281,7 +336,7 @@ export default function RizerDashboard() {
                                   </select>
                                 </div>
                                 <div className="flex gap-2">
-                                  <Button onClick={handleUpdateProfile} className="rounded-xl gap-2"><Save size={16} /> Save Changes</Button>
+                                  <Button onClick={handleUpdateProfile} className="rounded-xl gap-2 shadow-lg shadow-primary/20"><Save size={16} /> Save Profile</Button>
                                   <Button onClick={() => setIsEditing(false)} variant="ghost" className="rounded-xl">Cancel</Button>
                                 </div>
                               </div>
@@ -289,6 +344,68 @@ export default function RizerDashboard() {
                          </div>
                       </div>
                    </Card>
+
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <Card className="p-6 space-y-4 border-none shadow-lg rounded-3xl">
+                         <div className="flex items-center gap-3 mb-2">
+                            <div className="bg-primary/10 p-2 rounded-xl text-primary"><Shield size={20} /></div>
+                            <h3 className="font-headline font-bold text-lg">Privacy & Safety</h3>
+                         </div>
+                         <div className="space-y-4">
+                            <div className="flex items-center justify-between">
+                               <div>
+                                  <p className="text-sm font-bold">Public Profile</p>
+                                  <p className="text-[10px] text-muted-foreground">Allow anyone to view your feed</p>
+                               </div>
+                               <Switch defaultChecked />
+                            </div>
+                            <div className="flex items-center justify-between">
+                               <div>
+                                  <p className="text-sm font-bold">Direct Messages</p>
+                                  <p className="text-[10px] text-muted-foreground">Accept messages from non-friends</p>
+                               </div>
+                               <Switch />
+                            </div>
+                            <div className="flex items-center justify-between">
+                               <div>
+                                  <p className="text-sm font-bold">Online Status</p>
+                                  <p className="text-[10px] text-muted-foreground">Show when you are active</p>
+                               </div>
+                               <Switch defaultChecked />
+                            </div>
+                         </div>
+                      </Card>
+
+                      <Card className="p-6 space-y-4 border-none shadow-lg rounded-3xl">
+                         <div className="flex items-center gap-3 mb-2">
+                            <div className="bg-accent/10 p-2 rounded-xl text-accent"><Bell size={20} /></div>
+                            <h3 className="font-headline font-bold text-lg">Notifications</h3>
+                         </div>
+                         <div className="space-y-4">
+                            <div className="flex items-center justify-between">
+                               <div>
+                                  <p className="text-sm font-bold">Push Notifications</p>
+                                  <p className="text-[10px] text-muted-foreground">Get alerted on desktop</p>
+                               </div>
+                               <Switch defaultChecked />
+                            </div>
+                            <div className="flex items-center justify-between">
+                               <div>
+                                  <p className="text-sm font-bold">Email Digest</p>
+                                  <p className="text-[10px] text-muted-foreground">Weekly activity summaries</p>
+                               </div>
+                               <Switch defaultChecked />
+                            </div>
+                            <div className="flex items-center justify-between">
+                               <div>
+                                  <p className="text-sm font-bold">Friend Activity</p>
+                                  <p className="text-[10px] text-muted-foreground">Alerts when friends post stories</p>
+                               </div>
+                               <Switch />
+                            </div>
+                         </div>
+                      </Card>
+                   </div>
                 </div>
               )}
 

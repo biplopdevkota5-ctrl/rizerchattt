@@ -8,13 +8,21 @@
       "properties": {
         "uid": { "type": "string" },
         "displayName": { "type": "string" },
+        "username": { "type": "string" },
         "email": { "type": "string" },
         "photoURL": { "type": "string" },
         "status": { "type": "string", "enum": ["online", "away", "offline", "busy"] },
         "bio": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "privacy": {
+          "type": "object",
+          "properties": {
+            "showOnlineStatus": { "type": "boolean" },
+            "allowFriendRequests": { "type": "boolean" }
+          }
+        }
       },
-      "required": ["uid", "email"]
+      "required": ["uid", "email", "username"]
     },
     "Post": {
       "title": "Post",
@@ -50,7 +58,7 @@
       "description": "User profile data"
     },
     "/users/{userId}/friends/{friendId}": {
-      "schema": { "type": "object", "properties": { "addedAt": { "type": "object" } } },
+      "schema": { "type": "object", "properties": { "addedAt": { "type": "object" }, "displayName": { "type": "string" } } },
       "description": "User friendship subcollection"
     },
     "/posts/{postId}": {

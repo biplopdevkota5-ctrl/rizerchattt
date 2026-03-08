@@ -30,10 +30,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Safety timeout: Ensure the loading screen is removed after 4 seconds even if Firebase hangs
     const timer = setTimeout(() => {
       if (loading) {
-        console.warn("Auth loading timed out. Proceeding to app state.");
         setLoading(false);
       }
     }, 4000);
@@ -49,16 +47,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (docSnap.exists()) {
               setProfile(docSnap.data());
             } else {
+              const baseUsername = authUser.email?.split('@')[0] || 'user' + Math.floor(Math.random() * 1000);
               const fallbackProfile = {
                 uid: authUser.uid,
                 displayName: authUser.displayName || 'User',
+                username: baseUsername.toLowerCase(),
                 email: authUser.email,
                 photoURL: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/150/150`,
                 status: 'online',
                 createdAt: new Date().toISOString(),
+                privacy: {
+                  showOnlineStatus: true,
+                  allowFriendRequests: true
+                }
               };
               
-              setDoc(docRef, fallbackProfile).catch(() => {});
+              await setDoc(docRef, fallbackProfile).catch(() => {});
               setProfile(fallbackProfile);
             }
           } catch (err) {
