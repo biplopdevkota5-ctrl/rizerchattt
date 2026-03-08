@@ -35,7 +35,6 @@ export default function RizerDashboard() {
 
   useEffect(() => {
     if (!user) return;
-    // Optimized: Added limit(20) to fetch only recent posts
     const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(20));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const fetchedPosts = snapshot.docs.map(doc => ({
@@ -105,16 +104,21 @@ export default function RizerDashboard() {
     <PostCard key={post.id} post={post} />
   )), [posts]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="animate-spin text-primary h-12 w-12" />
-      </div>
-    );
+  // Non-blocking authentication check
+  if (!user && !loading) {
+    return <AuthPage />;
   }
 
-  if (!user) {
-    return <AuthPage />;
+  // Still loading auth but we want to avoid a white screen/stuck spinner
+  if (!user && loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-4">
+        <div className="bg-primary p-4 rounded-3xl text-white animate-bounce shadow-2xl">
+          <Loader2 className="animate-spin h-10 w-10" />
+        </div>
+        <p className="font-headline font-bold text-lg animate-pulse">Initializing RizerChat...</p>
+      </div>
+    );
   }
 
   return (
@@ -134,7 +138,7 @@ export default function RizerDashboard() {
                     <div className="flex gap-4">
                       <div className="h-10 w-10 rounded-full overflow-hidden shrink-0 relative">
                         <Image 
-                          src={profile?.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`} 
+                          src={profile?.photoURL || `https://picsum.photos/seed/${user?.uid}/100/100`} 
                           alt="Me" 
                           fill
                           className="object-cover"
@@ -187,7 +191,7 @@ export default function RizerDashboard() {
                       </div>
                     ) : (
                       <div className="text-center py-20 bg-muted/20 rounded-3xl border border-dashed">
-                        <p className="text-muted-foreground">No posts yet. Be the first to share something!</p>
+                        {loading ? <Loader2 className="animate-spin mx-auto h-8 w-8 text-primary/40" /> : <p className="text-muted-foreground">No posts yet. Be the first to share something!</p>}
                       </div>
                     )}
                   </div>
@@ -200,7 +204,7 @@ export default function RizerDashboard() {
                 </div>
               )}
 
-              {activeTab === 'games' && (
+              {activeTab === 'games' && ( activeTab === 'games' && 
                 <div className="py-12 flex flex-col items-center gap-12">
                    <TicTacToe />
                 </div>
@@ -234,13 +238,13 @@ export default function RizerDashboard() {
                             {!isEditing ? (
                               <>
                                 <div>
-                                  <h2 className="font-headline font-bold text-3xl">{profile?.displayName}</h2>
-                                  <p className="text-muted-foreground font-medium">{profile?.email}</p>
+                                  <h2 className="font-headline font-bold text-3xl">{profile?.displayName || 'Unknown User'}</h2>
+                                  <p className="text-muted-foreground font-medium">{profile?.email || 'Loading email...'}</p>
                                 </div>
                                 <p className="text-sm max-w-lg italic">"{profile?.bio || 'No bio yet...'}"</p>
                                 <div className="flex gap-4 text-xs text-muted-foreground">
                                    <span className="flex items-center gap-1"><MapPin size={14} /> Earth</span>
-                                   <span className="flex items-center gap-1"><Globe size={14} /> rizer.chat/{profile?.displayName?.toLowerCase().replace(/\s/g, '_')}</span>
+                                   <span className="flex items-center gap-1"><Globe size={14} /> rizer.chat/{profile?.displayName?.toLowerCase().replace(/\s/g, '_') || 'user'}</span>
                                 </div>
                                 <Button onClick={() => setIsEditing(true)} variant="outline" className="rounded-xl">Edit Profile</Button>
                               </>
@@ -285,21 +289,6 @@ export default function RizerDashboard() {
                          </div>
                       </div>
                    </Card>
-
-                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <Card className="p-6 rounded-3xl border-none shadow-sm text-center">
-                         <p className="text-3xl font-headline font-bold text-primary">124</p>
-                         <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mt-1">Posts</p>
-                      </Card>
-                      <Card className="p-6 rounded-3xl border-none shadow-sm text-center">
-                         <p className="text-3xl font-headline font-bold text-accent">2.4k</p>
-                         <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mt-1">Friends</p>
-                      </Card>
-                      <Card className="p-6 rounded-3xl border-none shadow-sm text-center">
-                         <p className="text-3xl font-headline font-bold text-orange-500">42</p>
-                         <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mt-1">Stories</p>
-                      </Card>
-                   </div>
                 </div>
               )}
 

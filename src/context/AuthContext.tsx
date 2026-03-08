@@ -30,22 +30,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Safety timeout: Ensure the loading screen is removed after 4 seconds even if Firebase hangs
+    const timer = setTimeout(() => {
+      if (loading) {
+        console.warn("Auth loading timed out. Proceeding to app state.");
+        setLoading(false);
+      }
+    }, 4000);
+
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       try {
         setUser(authUser);
         if (authUser) {
           const docRef = doc(db, 'users', authUser.uid);
           try {
-            // Use getDoc but handle potential "offline" errors
-            const docSnap = await getDoc(docRef).catch((err) => {
-              console.warn("Firestore fetch error (likely offline):", err);
-              return null;
-            });
+            const docSnap = await getDoc(docRef);
             
-            if (docSnap && docSnap.exists()) {
+            if (docSnap.exists()) {
               setProfile(docSnap.data());
             } else {
-              // Fallback to basic profile if Firestore is unavailable or record missing
               const fallbackProfile = {
                 uid: authUser.uid,
                 displayName: authUser.displayName || 'User',
@@ -55,19 +58,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 createdAt: new Date().toISOString(),
               };
               
-              // Only try to save if we think we might be online
               setDoc(docRef, fallbackProfile).catch(() => {});
               setProfile(fallbackProfile);
             }
-          } catch (firestoreError) {
-            console.error("Firestore initialization error:", firestoreError);
-            setProfile({
-              uid: authUser.uid,
-              displayName: authUser.displayName || 'User',
-              email: authUser.email,
-              photoURL: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/150/150`,
-              status: 'online'
-            });
+          } catch (err) {
+            console.error("Firestore error in AuthContext:", err);
           }
         } else {
           setProfile(null);
@@ -76,10 +71,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Auth state change error:", authError);
       } finally {
         setLoading(false);
+        clearTimeout(timer);
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
   }, []);
 
   const logout = async () => {
