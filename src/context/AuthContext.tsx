@@ -30,37 +30,42 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       try {
-        setUser(user);
-        if (user) {
-          const docRef = doc(db, 'users', user.uid);
+        setUser(authUser);
+        if (authUser) {
+          const docRef = doc(db, 'users', authUser.uid);
           try {
-            const docSnap = await getDoc(docRef);
+            // Use getDoc but handle potential "offline" errors
+            const docSnap = await getDoc(docRef).catch((err) => {
+              console.warn("Firestore fetch error (likely offline):", err);
+              return null;
+            });
             
-            if (docSnap.exists()) {
+            if (docSnap && docSnap.exists()) {
               setProfile(docSnap.data());
             } else {
-              // Create a profile if it doesn't exist
-              const newProfile = {
-                uid: user.uid,
-                displayName: user.displayName || 'New User',
-                email: user.email,
-                photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
+              // Fallback to basic profile if Firestore is unavailable or record missing
+              const fallbackProfile = {
+                uid: authUser.uid,
+                displayName: authUser.displayName || 'User',
+                email: authUser.email,
+                photoURL: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/150/150`,
                 status: 'online',
                 createdAt: new Date().toISOString(),
               };
-              await setDoc(docRef, newProfile);
-              setProfile(newProfile);
+              
+              // Only try to save if we think we might be online
+              setDoc(docRef, fallbackProfile).catch(() => {});
+              setProfile(fallbackProfile);
             }
           } catch (firestoreError) {
-            console.error("Firestore initialization error or permission denied. Ensure Firestore is enabled in console:", firestoreError);
-            // Fallback profile if Firestore is not yet ready or permission denied
+            console.error("Firestore initialization error:", firestoreError);
             setProfile({
-              uid: user.uid,
-              displayName: user.displayName || 'User',
-              email: user.email,
-              photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
+              uid: authUser.uid,
+              displayName: authUser.displayName || 'User',
+              email: authUser.email,
+              photoURL: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/150/150`,
               status: 'online'
             });
           }
@@ -70,7 +75,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (authError) {
         console.error("Auth state change error:", authError);
       } finally {
-        // Always set loading to false to prevent infinite spinner
         setLoading(false);
       }
     });

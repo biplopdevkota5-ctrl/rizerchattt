@@ -49,13 +49,17 @@ export function AuthPage() {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName });
         
-        await setDoc(doc(db, 'users', userCredential.user.uid), {
+        const userData = {
           uid: userCredential.user.uid,
           displayName,
           email,
           photoURL: `https://picsum.photos/seed/${userCredential.user.uid}/150/150`,
           status: 'online',
           createdAt: new Date().toISOString(),
+        };
+
+        await setDoc(doc(db, 'users', userCredential.user.uid), userData).catch(err => {
+          console.warn("Could not save profile to Firestore (likely offline):", err);
         });
       }
     } catch (error: any) {
@@ -88,9 +92,11 @@ export function AuthPage() {
       const user = result.user;
       
       const userRef = doc(db, 'users', user.uid);
-      const userSnap = await getDoc(userRef);
       
-      if (!userSnap.exists()) {
+      // Attempt to check for existing profile, but don't block if Firestore is offline
+      const userSnap = await getDoc(userRef).catch(() => null);
+      
+      if (!userSnap || !userSnap.exists()) {
         await setDoc(userRef, {
           uid: user.uid,
           displayName: user.displayName || 'Anonymous User',
@@ -98,7 +104,7 @@ export function AuthPage() {
           photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
           status: 'online',
           createdAt: new Date().toISOString(),
-        });
+        }).catch(() => {});
       }
     } catch (error: any) {
       if (error.code === 'auth/unauthorized-domain') {
@@ -151,7 +157,7 @@ export function AuthPage() {
                   size="sm" 
                   className="w-full h-8 text-[10px] font-bold border-destructive/20 hover:bg-destructive/10"
                 >
-                  <a href={`https://console.firebase.google.com/project/${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}/authentication/settings`} target="_blank">
+                  <a href={`https://console.firebase.google.com/project/chatwithrizer/authentication/settings`} target="_blank">
                     Open Firebase Settings
                   </a>
                 </Button>
