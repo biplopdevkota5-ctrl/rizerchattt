@@ -1,4 +1,3 @@
-
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
@@ -12,20 +11,16 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Robust validation for environment variables
-const isConfigValid = 
-  firebaseConfig.apiKey && 
-  firebaseConfig.apiKey !== 'YOUR_ACTUAL_API_KEY' &&
-  firebaseConfig.apiKey !== 'undefined';
+// Check if config is partially or fully missing
+const isMissingConfig = !firebaseConfig.apiKey || firebaseConfig.apiKey === 'YOUR_FIREBASE_API_KEY' || firebaseConfig.apiKey === 'undefined';
 
-if (!isConfigValid) {
-  console.error(
-    "FIREBASE CONFIGURATION ERROR: Missing or invalid API Key. " +
-    "Please ensure your .env file is populated with valid credentials from the Firebase Console."
+if (isMissingConfig && typeof window !== 'undefined') {
+  console.warn(
+    "Firebase config is missing. Please go to the Firebase Console, " +
+    "get your Web App configuration, and add it to your .env file."
   );
 }
 
-// Initialize Firebase
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
