@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -10,12 +9,12 @@ import {
   GoogleAuthProvider,
   signInWithPopup
 } from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { MessageCircle, Loader2, AlertCircle, Copy, Check } from 'lucide-react';
+import { MessageCircle, Loader2, AlertCircle, Copy, Check, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -49,18 +48,20 @@ export function AuthPage() {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName });
         
+        const baseUsername = email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 100);
+        
         const userData = {
           uid: userCredential.user.uid,
-          displayName,
+          displayName: displayName || 'User',
+          username: baseUsername,
           email,
           photoURL: `https://picsum.photos/seed/${userCredential.user.uid}/150/150`,
           status: 'online',
+          bio: 'Hey there! I am using Rizer Chat.',
           createdAt: new Date().toISOString(),
         };
 
-        await setDoc(doc(db, 'users', userCredential.user.uid), userData).catch(err => {
-          console.warn("Could not save profile to Firestore (likely offline):", err);
-        });
+        await setDoc(doc(db, 'users', userCredential.user.uid), userData);
       }
     } catch (error: any) {
       toast({
@@ -92,19 +93,20 @@ export function AuthPage() {
       const user = result.user;
       
       const userRef = doc(db, 'users', user.uid);
+      const userSnap = await getDoc(userRef);
       
-      // Attempt to check for existing profile, but don't block if Firestore is offline
-      const userSnap = await getDoc(userRef).catch(() => null);
-      
-      if (!userSnap || !userSnap.exists()) {
+      if (!userSnap.exists()) {
+        const baseUsername = (user.email?.split('@')[0] || 'user').toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 100);
         await setDoc(userRef, {
           uid: user.uid,
-          displayName: user.displayName || 'Anonymous User',
+          displayName: user.displayName || 'User',
+          username: baseUsername,
           email: user.email,
           photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
           status: 'online',
+          bio: 'Hey there! I am using Rizer Chat.',
           createdAt: new Date().toISOString(),
-        }).catch(() => {});
+        });
       }
     } catch (error: any) {
       if (error.code === 'auth/unauthorized-domain') {
@@ -125,7 +127,7 @@ export function AuthPage() {
       <Card className="w-full max-w-md border-none shadow-2xl overflow-hidden rounded-3xl">
         <div className="bg-primary p-8 text-white text-center space-y-2">
           <div className="inline-flex bg-white/20 p-3 rounded-2xl backdrop-blur-md mb-2">
-            <MessageCircle size={32} />
+            <Zap size={32} fill="currentColor" />
           </div>
           <h1 className="text-3xl font-headline font-bold">RizerChat</h1>
           <p className="text-white/80 text-sm">Join the next generation of social connectivity</p>
@@ -147,20 +149,10 @@ export function AuthPage() {
                 <p>To fix this, go to your <strong>Firebase Console</strong> and add this domain to "Authorized Domains" under Authentication settings.</p>
                 <div className="flex items-center gap-2 bg-white/50 p-2 rounded-lg border">
                   <code className="flex-1 font-mono text-[10px] break-all">{hostname}</code>
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={copyToClipboard}>
+                  <button onClick={copyToClipboard} className="h-7 w-7 p-0 flex items-center justify-center">
                     {copied ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
-                  </Button>
+                  </button>
                 </div>
-                <Button 
-                  asChild 
-                  variant="outline" 
-                  size="sm" 
-                  className="w-full h-8 text-[10px] font-bold border-destructive/20 hover:bg-destructive/10"
-                >
-                  <a href={`https://console.firebase.google.com/project/chatwithrizer/authentication/settings`} target="_blank">
-                    Open Firebase Settings
-                  </a>
-                </Button>
               </AlertDescription>
             </Alert>
           )}
