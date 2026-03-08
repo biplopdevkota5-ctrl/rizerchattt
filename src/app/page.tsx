@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -10,6 +11,7 @@ import { PostCard } from '@/components/feed/PostCard';
 import { ChatWindow } from '@/components/chat/ChatWindow';
 import { ChatList } from '@/components/chat/ChatList';
 import { TicTacToe } from '@/components/games/TicTacToe';
+import { CommunityView } from '@/components/communities/CommunityView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
@@ -30,15 +32,26 @@ import {
   QrCode,
   Flame,
   LayoutGrid,
-  Users
+  Users,
+  Plus,
+  PlusCircle
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger,
+  DialogDescription,
+  DialogFooter
+} from '@/components/ui/dialog';
 import { db } from '@/firebase/config';
-import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc, limit } from 'firebase/firestore';
+import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc, limit, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 
@@ -47,9 +60,15 @@ export default function RizerDashboard() {
   const [postContent, setPostContent] = useState('');
   const [isPosting, setIsPosting] = useState(false);
   const [posts, setPosts] = useState<any[]>([]);
+  const [communities, setCommunities] = useState<any[]>([]);
+  const [selectedCommunity, setSelectedCommunity] = useState<any | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedChat, setSelectedChat] = useState<{id: string, name: string, photo: string} | null>(null);
   const [showQr, setShowQr] = useState(false);
+  const [newCommunity, setNewCommunity] = useState({ name: '', description: '' });
+  const [isCreatingCommunity, setIsCreatingCommunity] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
   const [editForm, setEditForm] = useState({ 
     displayName: '', 
     username: '', 
@@ -72,6 +91,20 @@ export default function RizerDashboard() {
         ...doc.data()
       }));
       setPosts(fetchedPosts);
+    });
+    return () => unsubscribe();
+  }, [user]);
+
+  // Real-time Communities
+  useEffect(() => {
+    if (!user) return;
+    const q = query(collection(db, 'communities'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetched = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setCommunities(fetched);
     });
     return () => unsubscribe();
   }, [user]);
@@ -113,6 +146,44 @@ export default function RizerDashboard() {
     setIsPosting(false);
     toast({ title: "Post shared!" });
   }, [postContent, user, profile, toast]);
+
+  const handleCreateCommunity = async () => {
+    if (!newCommunity.name.trim() || !user) return;
+    setIsCreatingCommunity(true);
+    try {
+      const communityRef = await addDoc(collection(db, 'communities'), {
+        name: newCommunity.name,
+        description: newCommunity.description,
+        ownerId: user.uid,
+        memberCount: 1,
+        icon: `https://picsum.photos/seed/${Math.random()}/200/200`,
+        banner: `https://picsum.photos/seed/${Math.random()}/1200/400`,
+        createdAt: serverTimestamp()
+      });
+
+      // Create a default general channel
+      await addDoc(collection(db, 'communities', communityRef.id, 'channels'), {
+        name: 'general',
+        type: 'text',
+        createdAt: serverTimestamp()
+      });
+
+      // Create a default voice channel
+      await addDoc(collection(db, 'communities', communityRef.id, 'channels'), {
+        name: 'Voice Lounge',
+        type: 'voice',
+        createdAt: serverTimestamp()
+      });
+
+      setNewCommunity({ name: '', description: '' });
+      setIsDialogOpen(false);
+      toast({ title: "Community Created!", description: `${newCommunity.name} is now live.` });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Creation Failed" });
+    } finally {
+      setIsCreatingCommunity(false);
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -194,11 +265,12 @@ export default function RizerDashboard() {
         <LeftSidebar activeTab={activeTab} setActiveTab={(tab) => {
           setActiveTab(tab);
           if (tab !== 'messages') setSelectedChat(null);
+          if (tab !== 'communities' && tab !== 'community_detail') setSelectedCommunity(null);
         }} />
         
         <main className="flex-1 flex flex-col h-[calc(100vh-64px)] overflow-hidden">
           <ScrollArea className="flex-1">
-            <div className={activeTab === 'messages' ? "h-full" : "max-w-3xl mx-auto w-full p-4 md:p-6 space-y-8"}>
+            <div className={(activeTab === 'messages' || activeTab === 'community_detail') ? "h-full" : "max-w-3xl mx-auto w-full p-4 md:p-6 space-y-8"}>
               
               {activeTab === 'home' && (
                 <>
@@ -279,28 +351,104 @@ export default function RizerDashboard() {
               )}
 
               {activeTab === 'explore' && (
-                <div className="space-y-12 py-12">
+                <div className="space-y-12 py-12 px-4">
                    <div className="text-center space-y-4">
-                      <h1 className="text-4xl font-headline font-bold">Discover Communities</h1>
-                      <p className="text-muted-foreground">Join groups that match your interests</p>
+                      <h1 className="text-5xl font-headline font-bold tracking-tight">Discover Communities</h1>
+                      <p className="text-muted-foreground text-lg">Join groups that match your interests and start chatting instantly.</p>
+                      
+                      <div className="pt-6">
+                        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                          <DialogTrigger asChild>
+                            <Button className="rounded-2xl h-14 px-8 bg-primary shadow-2xl shadow-primary/20 gap-2 text-lg font-bold">
+                              <PlusCircle size={24} /> Create a Community
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent className="rounded-[2rem] p-8 max-w-md">
+                            <DialogHeader>
+                              <DialogTitle className="text-2xl font-headline font-bold">Start a Community</DialogTitle>
+                              <DialogDescription>Create a place for your friends, team, or hobbyists to hang out.</DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-6 py-6">
+                              <div className="space-y-2">
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Name</label>
+                                <Input 
+                                  value={newCommunity.name}
+                                  onChange={(e) => setNewCommunity({ ...newCommunity, name: e.target.value })}
+                                  placeholder="e.g. Pixel Artists" 
+                                  className="rounded-2xl h-12 bg-muted/30 border-none" 
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">About</label>
+                                <Textarea 
+                                  value={newCommunity.description}
+                                  onChange={(e) => setNewCommunity({ ...newCommunity, description: e.target.value })}
+                                  placeholder="Tell people what this group is for..." 
+                                  className="rounded-2xl min-h-[100px] bg-muted/30 border-none" 
+                                />
+                              </div>
+                            </div>
+                            <DialogFooter>
+                              <Button 
+                                onClick={handleCreateCommunity}
+                                disabled={isCreatingCommunity || !newCommunity.name}
+                                className="w-full h-14 rounded-2xl text-lg font-bold"
+                              >
+                                {isCreatingCommunity ? <Loader2 className="animate-spin" /> : 'Launch Community'}
+                              </Button>
+                            </DialogFooter>
+                          </DialogContent>
+                        </Dialog>
+                      </div>
                    </div>
+
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {[1,2,3,4].map(i => (
-                        <Card key={i} className="p-6 border-none shadow-xl rounded-3xl group overflow-hidden relative">
+                      {communities.length > 0 ? communities.map(comm => (
+                        <Card 
+                          key={comm.id} 
+                          onClick={() => {
+                            setSelectedCommunity(comm);
+                            setActiveTab('community_detail');
+                          }}
+                          className="p-6 border-none shadow-xl rounded-[2rem] group overflow-hidden relative cursor-pointer hover:shadow-2xl transition-all hover:-translate-y-1"
+                        >
                            <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-150 transition-transform duration-700">
                              <LayoutGrid size={120} />
                            </div>
                            <div className="relative z-10 space-y-4">
-                              <div className="h-16 w-16 bg-primary/10 rounded-2xl flex items-center justify-center text-primary">
-                                 <Users size={32} />
+                              <div className="h-20 w-20 rounded-3xl overflow-hidden relative shadow-lg">
+                                 <Image src={comm.icon} alt={comm.name} fill className="object-cover" />
                               </div>
-                              <h3 className="text-xl font-bold">Interest Group {i}</h3>
-                              <p className="text-sm text-muted-foreground">Discuss and share with thousands of members worldwide.</p>
-                              <Button className="w-full rounded-2xl">Join Community</Button>
+                              <div>
+                                <h3 className="text-2xl font-bold font-headline">{comm.name}</h3>
+                                <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{comm.description || 'No description provided.'}</p>
+                              </div>
+                              <div className="flex items-center gap-4 text-xs font-bold text-muted-foreground">
+                                 <span className="flex items-center gap-1.5"><Users size={14} className="text-primary" /> {comm.memberCount || 1} Members</span>
+                                 <span className="flex items-center gap-1.5"><Flame size={14} className="text-orange-500" /> Active Now</span>
+                              </div>
+                              <Button className="w-full rounded-2xl h-12">Enter Community</Button>
                            </div>
                         </Card>
-                      ))}
+                      )) : (
+                        <div className="col-span-full py-20 text-center space-y-4 opacity-50">
+                           <LayoutGrid size={48} className="mx-auto" />
+                           <p className="font-bold">No communities yet. Be the first to start one!</p>
+                        </div>
+                      )}
                    </div>
+                </div>
+              )}
+
+              {activeTab === 'community_detail' && selectedCommunity && (
+                <div className="h-full animate-in fade-in zoom-in-95 duration-300">
+                   <CommunityView 
+                    community={selectedCommunity} 
+                    onBack={() => {
+                      setActiveTab('explore');
+                      setSelectedCommunity(null);
+                    }} 
+                   />
                 </div>
               )}
 

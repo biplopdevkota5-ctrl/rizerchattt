@@ -37,44 +37,28 @@
         "timestamp": { "type": "object" }
       }
     },
-    "Story": {
-      "title": "Story",
-      "description": "A short-lived visual story",
+    "Community": {
+      "title": "Community",
+      "description": "A group community for users to join",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "username": { "type": "string" },
-        "avatarUrl": { "type": "string" },
-        "contentUrl": { "type": "string" },
-        "timestamp": { "type": "object" }
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "icon": { "type": "string" },
+        "banner": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "memberCount": { "type": "number" },
+        "createdAt": { "type": "object" }
       }
     },
-    "Notification": {
-      "title": "Notification",
-      "description": "User activity notification",
+    "Channel": {
+      "title": "Channel",
+      "description": "A channel within a community",
       "type": "object",
       "properties": {
-        "recipientId": { "type": "string" },
-        "senderId": { "type": "string" },
-        "senderName": { "type": "string" },
-        "senderPhoto": { "type": "string" },
-        "type": { "type": "string", "enum": ["friend_request", "like", "comment", "mention"] },
-        "content": { "type": "string" },
-        "read": { "type": "boolean" },
-        "timestamp": { "type": "object" }
-      }
-    },
-    "FriendRequest": {
-      "title": "Friend Request",
-      "description": "Pending friendship connection",
-      "type": "object",
-      "properties": {
-        "fromId": { "type": "string" },
-        "fromName": { "type": "string" },
-        "fromPhoto": { "type": "string" },
-        "toId": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
-        "timestamp": { "type": "object" }
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "voice"] },
+        "createdAt": { "type": "object" }
       }
     }
   },
@@ -86,25 +70,17 @@
       "schema": "#/backend/entities/User",
       "description": "User profile data"
     },
-    "/users/{userId}/friends/{friendId}": {
-      "schema": { "type": "object", "properties": { "addedAt": { "type": "object" }, "displayName": { "type": "string" } } },
-      "description": "User friendship connections"
-    },
     "/posts/{postId}": {
       "schema": "#/backend/entities/Post",
       "description": "Social feed posts"
     },
-    "/stories/{storyId}": {
-      "schema": "#/backend/entities/Story",
-      "description": "Global user stories"
+    "/communities/{communityId}": {
+      "schema": "#/backend/entities/Community",
+      "description": "User created communities"
     },
-    "/notifications/{notificationId}": {
-      "schema": "#/backend/entities/Notification",
-      "description": "User notifications"
-    },
-    "/friendRequests/{requestId}": {
-      "schema": "#/backend/entities/FriendRequest",
-      "description": "Pending connections"
+    "/communities/{communityId}/channels/{channelId}": {
+      "schema": "#/backend/entities/Channel",
+      "description": "Channels within a community"
     }
   }
 }
