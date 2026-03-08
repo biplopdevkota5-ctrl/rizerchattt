@@ -1,4 +1,3 @@
-
 "use client";
 import { useState, useRef, useEffect } from 'react';
 import { 
@@ -17,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
 import { translateMessage } from '@/ai/flows/translate-message';
 import { db } from '@/firebase/config';
 import { 
