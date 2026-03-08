@@ -24,7 +24,13 @@ import {
   Shield,
   Bell,
   X,
-  MessageCircle
+  MessageCircle,
+  Share2,
+  Copy,
+  QrCode,
+  Flame,
+  LayoutGrid,
+  Users
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -43,6 +49,7 @@ export default function RizerDashboard() {
   const [posts, setPosts] = useState<any[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedChat, setSelectedChat] = useState<{id: string, name: string, photo: string} | null>(null);
+  const [showQr, setShowQr] = useState(false);
   const [editForm, setEditForm] = useState({ 
     displayName: '', 
     username: '', 
@@ -58,7 +65,7 @@ export default function RizerDashboard() {
   // Real-time Posts Feed
   useEffect(() => {
     if (!user) return;
-    const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(25));
+    const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(50));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const fetchedPosts = snapshot.docs.map(doc => ({
         id: doc.id,
@@ -94,6 +101,7 @@ export default function RizerDashboard() {
       },
       content: postContent,
       likes: 0,
+      likedBy: [],
       comments: [],
       timestamp: serverTimestamp(),
     }).catch(err => {
@@ -109,8 +117,8 @@ export default function RizerDashboard() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 1024 * 1024) {
-        toast({ variant: "destructive", title: "File too large", description: "Please pick an image smaller than 1MB." });
+      if (file.size > 2 * 1024 * 1024) {
+        toast({ variant: "destructive", title: "File too large", description: "Please pick an image smaller than 2MB." });
         return;
       }
       const reader = new FileReader();
@@ -146,9 +154,16 @@ export default function RizerDashboard() {
         toast({
           variant: "destructive",
           title: "Update Failed",
-          description: error.message || "Could not save your changes. Check your connection.",
+          description: error.message || "Could not save your changes.",
         });
       });
+  };
+
+  const handleCopyProfileLink = () => {
+    if (!profile?.username) return;
+    const url = `${window.location.origin}/u/${profile.username}`;
+    navigator.clipboard.writeText(url);
+    toast({ title: "Link Copied!", description: "Share your profile anywhere!" });
   };
 
   const memoizedPosts = useMemo(() => posts.map((post) => (
@@ -167,6 +182,9 @@ export default function RizerDashboard() {
       </div>
     );
   }
+
+  const profileUrl = profile?.username ? `${window.location.origin}/u/${profile.username}` : '';
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(profileUrl)}`;
 
   return (
     <div className="min-h-screen flex flex-col font-body bg-background selection:bg-primary/20">
@@ -260,6 +278,32 @@ export default function RizerDashboard() {
                 </div>
               )}
 
+              {activeTab === 'explore' && (
+                <div className="space-y-12 py-12">
+                   <div className="text-center space-y-4">
+                      <h1 className="text-4xl font-headline font-bold">Discover Communities</h1>
+                      <p className="text-muted-foreground">Join groups that match your interests</p>
+                   </div>
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {[1,2,3,4].map(i => (
+                        <Card key={i} className="p-6 border-none shadow-xl rounded-3xl group overflow-hidden relative">
+                           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-150 transition-transform duration-700">
+                             <LayoutGrid size={120} />
+                           </div>
+                           <div className="relative z-10 space-y-4">
+                              <div className="h-16 w-16 bg-primary/10 rounded-2xl flex items-center justify-center text-primary">
+                                 <Users size={32} />
+                              </div>
+                              <h3 className="text-xl font-bold">Interest Group {i}</h3>
+                              <p className="text-sm text-muted-foreground">Discuss and share with thousands of members worldwide.</p>
+                              <Button className="w-full rounded-2xl">Join Community</Button>
+                           </div>
+                        </Card>
+                      ))}
+                   </div>
+                </div>
+              )}
+
               {activeTab === 'games' && (
                 <div className="py-12 flex flex-col items-center gap-12">
                    <TicTacToe />
@@ -276,6 +320,7 @@ export default function RizerDashboard() {
                           fill
                           className="object-cover opacity-60"
                           priority
+                          data-ai-hint="abstract background"
                         />
                         <div className="absolute -bottom-12 left-8 flex items-end gap-6">
                            <div className="h-32 w-32 rounded-[2rem] bg-card border-4 border-card shadow-2xl overflow-hidden ring-4 ring-primary/10 relative group">
@@ -322,10 +367,22 @@ export default function RizerDashboard() {
                                    <span className="flex items-center gap-1.5 px-3 py-1.5 bg-muted/50 rounded-full"><MapPin size={14} className="text-primary" /> Earth</span>
                                    <span className="flex items-center gap-1.5 px-3 py-1.5 bg-muted/50 rounded-full"><Globe size={14} className="text-accent" /> rizer.chat/{profile?.username}</span>
                                 </div>
-                                <div className="flex gap-3 pt-4">
+                                <div className="flex flex-wrap gap-3 pt-4">
                                   <Button onClick={() => setIsEditing(true)} className="rounded-2xl px-8 bg-primary hover:brightness-110 shadow-lg shadow-primary/20">Edit Profile</Button>
-                                  <Button variant="secondary" className="rounded-2xl gap-2"><SettingsIcon size={16} /> Preferences</Button>
+                                  <Button variant="secondary" onClick={handleCopyProfileLink} className="rounded-2xl gap-2"><Share2 size={16} /> Share Profile</Button>
+                                  <Button variant="ghost" onClick={() => setShowQr(!showQr)} className="rounded-2xl gap-2"><QrCode size={16} /> QR Code</Button>
                                 </div>
+
+                                {showQr && (
+                                  <div className="pt-6 animate-in zoom-in-95 fade-in duration-300">
+                                    <Card className="p-6 bg-white w-fit flex flex-col items-center gap-4 rounded-3xl shadow-2xl">
+                                       <div className="relative h-48 w-48">
+                                          <Image src={qrCodeUrl} alt="Profile QR Code" fill className="object-contain" />
+                                       </div>
+                                       <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Scan to see my profile</p>
+                                    </Card>
+                                  </div>
+                                )}
                               </div>
                             ) : (
                               <div className="space-y-6 max-w-xl animate-in fade-in zoom-in-95 duration-200">
@@ -436,7 +493,7 @@ export default function RizerDashboard() {
                                   <p className="text-sm font-bold">Feed Interactions</p>
                                   <p className="text-[10px] text-muted-foreground">Notify when someone likes your posts</p>
                                </div>
-                               <Switch />
+                               <Switch defaultChecked />
                             </div>
                             <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl">
                                <div>
