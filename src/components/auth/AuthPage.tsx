@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { auth, db } from '@/firebase/config';
 import { 
   createUserWithEmailAndPassword, 
@@ -14,9 +15,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { MessageCircle, Loader2 } from 'lucide-react';
+import { MessageCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -24,11 +26,18 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [hostname, setHostname] = useState('');
+  const [unauthorizedError, setUnauthorizedError] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    setHostname(window.location.hostname);
+  }, []);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setUnauthorizedError(false);
 
     try {
       if (isLogin) {
@@ -59,12 +68,12 @@ export function AuthPage() {
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
+    setUnauthorizedError(false);
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       
-      // Check if user exists in Firestore
       const userRef = doc(db, 'users', user.uid);
       const userSnap = await getDoc(userRef);
       
@@ -79,6 +88,9 @@ export function AuthPage() {
         });
       }
     } catch (error: any) {
+      if (error.code === 'auth/unauthorized-domain') {
+        setUnauthorizedError(true);
+      }
       toast({
         variant: 'destructive',
         title: 'Google Sign-In Error',
@@ -108,6 +120,16 @@ export function AuthPage() {
         </CardHeader>
         
         <CardContent className="space-y-6">
+          {unauthorizedError && (
+            <Alert variant="destructive" className="rounded-xl border-2">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Domain Not Authorized</AlertTitle>
+              <AlertDescription className="text-xs">
+                To fix this, please go to your <a href="https://console.firebase.google.com/project/chatwithrizer/authentication/settings" target="_blank" className="font-bold underline">Firebase Console</a> and add <strong>{hostname}</strong> to your "Authorized Domains" list under Authentication settings.
+              </AlertDescription>
+            </Alert>
+          )}
+
           <form onSubmit={handleAuth} className="space-y-4">
             {!isLogin && (
               <div className="space-y-2">
