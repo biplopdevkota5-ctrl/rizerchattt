@@ -12,9 +12,17 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Validate config presence to prevent early crashes with helpful logging
-if (!firebaseConfig.apiKey || firebaseConfig.apiKey === 'undefined') {
-  console.warn('Firebase API Key is missing. Please check your .env file.');
+// Robust validation for environment variables
+const isConfigValid = 
+  firebaseConfig.apiKey && 
+  firebaseConfig.apiKey !== 'YOUR_ACTUAL_API_KEY' &&
+  firebaseConfig.apiKey !== 'undefined';
+
+if (!isConfigValid) {
+  console.error(
+    "FIREBASE CONFIGURATION ERROR: Missing or invalid API Key. " +
+    "Please ensure your .env file is populated with valid credentials from the Firebase Console."
+  );
 }
 
 // Initialize Firebase
