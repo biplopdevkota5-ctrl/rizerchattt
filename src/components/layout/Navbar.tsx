@@ -1,7 +1,7 @@
 
 "use client";
 import { useState, useEffect } from 'react';
-import { Bell, Search, MessageCircle, Menu, LogOut, Check, X, UserPlus, Heart, Loader2, Zap } from 'lucide-react';
+import { Bell, Search, MessageCircle, Menu, LogOut, Check, X, UserPlus, Heart, Loader2, Zap, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
