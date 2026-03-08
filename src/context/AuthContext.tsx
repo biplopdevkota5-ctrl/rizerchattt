@@ -8,7 +8,7 @@ import {
   signOut 
 } from 'firebase/auth';
 import { auth, db } from '@/firebase/config';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 
 interface AuthContextType {
   user: User | null;
@@ -30,63 +30,75 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (loading) {
-        setLoading(false);
-      }
-    }, 4000);
+    let unsubProfile: (() => void) | null = null;
 
-    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
-      try {
-        setUser(authUser);
-        if (authUser) {
-          const docRef = doc(db, 'users', authUser.uid);
-          try {
-            const docSnap = await getDoc(docRef);
+    const unsubscribeAuth = onAuthStateChanged(auth, async (authUser) => {
+      // Cleanup previous profile listener if it exists
+      if (unsubProfile) {
+        unsubProfile();
+        unsubProfile = null;
+      }
+
+      setUser(authUser);
+
+      if (authUser) {
+        const docRef = doc(db, 'users', authUser.uid);
+        
+        // Use onSnapshot for real-time profile updates across the app
+        unsubProfile = onSnapshot(docRef, (docSnap) => {
+          if (docSnap.exists()) {
+            setProfile(docSnap.data());
+            setLoading(false);
+          } else {
+            // Initialize user profile if it doesn't exist
+            const baseUsername = authUser.email?.split('@')[0] || 'user' + Math.floor(Math.random() * 1000);
+            const fallbackProfile = {
+              uid: authUser.uid,
+              displayName: authUser.displayName || 'User',
+              username: baseUsername.toLowerCase().replace(/\s/g, ''),
+              email: authUser.email,
+              photoURL: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/150/150`,
+              status: 'online',
+              createdAt: new Date().toISOString(),
+              privacy: {
+                showOnlineStatus: true,
+                allowFriendRequests: true
+              }
+            };
             
-            if (docSnap.exists()) {
-              setProfile(docSnap.data());
-            } else {
-              const baseUsername = authUser.email?.split('@')[0] || 'user' + Math.floor(Math.random() * 1000);
-              const fallbackProfile = {
-                uid: authUser.uid,
-                displayName: authUser.displayName || 'User',
-                username: baseUsername.toLowerCase(),
-                email: authUser.email,
-                photoURL: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/150/150`,
-                status: 'online',
-                createdAt: new Date().toISOString(),
-                privacy: {
-                  showOnlineStatus: true,
-                  allowFriendRequests: true
-                }
-              };
-              
-              await setDoc(docRef, fallbackProfile).catch(() => {});
-              setProfile(fallbackProfile);
-            }
-          } catch (err) {
-            console.error("Firestore error in AuthContext:", err);
+            // Non-blocking set
+            setDoc(docRef, fallbackProfile).catch(console.error);
+            setProfile(fallbackProfile);
+            setLoading(false);
           }
-        } else {
-          setProfile(null);
-        }
-      } catch (authError) {
-        console.error("Auth state change error:", authError);
-      } finally {
+        }, (error) => {
+          console.error("Profile sync error:", error);
+          setLoading(false);
+        });
+      } else {
+        setProfile(null);
         setLoading(false);
-        clearTimeout(timer);
       }
     });
 
+    // Safety timeout to prevent infinite loading screens
+    const safetyTimeout = setTimeout(() => {
+      setLoading(false);
+    }, 5000);
+
     return () => {
-      unsubscribe();
-      clearTimeout(timer);
+      unsubscribeAuth();
+      if (unsubProfile) unsubProfile();
+      clearTimeout(safetyTimeout);
     };
   }, []);
 
   const logout = async () => {
-    await signOut(auth);
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
   };
 
   return (

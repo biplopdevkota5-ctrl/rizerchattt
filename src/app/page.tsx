@@ -81,28 +81,28 @@ export default function RizerDashboard() {
     }
   }, [profile]);
 
-  const handleCreatePost = useCallback(async () => {
+  const handleCreatePost = useCallback(() => {
     if (!postContent.trim() || !user) return;
     setIsPosting(true);
-    try {
-      addDoc(collection(db, 'posts'), {
-        authorId: user.uid,
-        author: {
-           username: profile?.username || 'user',
-           avatarUrl: profile?.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`
-        },
-        content: postContent,
-        likes: 0,
-        comments: [],
-        timestamp: serverTimestamp(),
-      });
-      setPostContent('');
-      toast({ title: "Post shared!", description: "Your update is live on the feed." });
-    } catch (error) {
-      console.error("Error creating post:", error);
-    } finally {
-      setIsPosting(false);
-    }
+    
+    addDoc(collection(db, 'posts'), {
+      authorId: user.uid,
+      author: {
+         username: profile?.username || 'user',
+         avatarUrl: profile?.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`
+      },
+      content: postContent,
+      likes: 0,
+      comments: [],
+      timestamp: serverTimestamp(),
+    }).catch(err => {
+      console.error("Post error:", err);
+      toast({ variant: "destructive", title: "Failed to post" });
+    });
+
+    setPostContent('');
+    setIsPosting(false);
+    toast({ title: "Post shared!" });
   }, [postContent, user, profile, toast]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,26 +120,31 @@ export default function RizerDashboard() {
     }
   };
 
-  const handleUpdateProfile = async () => {
+  const handleUpdateProfile = () => {
     if (!user) return;
-    try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        ...editForm,
-        username: editForm.username.toLowerCase().replace(/\s/g, ''),
-        updatedAt: serverTimestamp()
+    
+    const updateData = {
+      ...editForm,
+      username: editForm.username.toLowerCase().replace(/\s/g, ''),
+      updatedAt: serverTimestamp()
+    };
+
+    updateDoc(doc(db, 'users', user.uid), updateData)
+      .catch((error) => {
+        console.error("Profile update failed:", error);
+        toast({
+          variant: "destructive",
+          title: "Update Failed",
+          description: error.message || "Could not save your changes. Check your connection.",
+        });
       });
-      setIsEditing(false);
-      toast({
-        title: "Profile Updated",
-        description: "Your changes have been saved to your account.",
-      });
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to update profile. Please try again.",
-      });
-    }
+    
+    // Close editor immediately for a snappier feel
+    setIsEditing(false);
+    toast({
+      title: "Changes Saved",
+      description: "Your profile is being updated in the background.",
+    });
   };
 
   const memoizedPosts = useMemo(() => posts.map((post) => (
@@ -154,7 +159,7 @@ export default function RizerDashboard() {
         <div className="bg-primary p-4 rounded-3xl text-white animate-bounce shadow-2xl">
           <Loader2 className="animate-spin h-10 w-10" />
         </div>
-        <p className="font-headline font-bold text-lg animate-pulse">Initializing RizerChat...</p>
+        <p className="font-headline font-bold text-lg animate-pulse">Connecting to RizerChat...</p>
       </div>
     );
   }
