@@ -1,6 +1,5 @@
-
 "use client";
-import { Home, Globe, MessageSquare, LayoutGrid, User } from 'lucide-react';
+import { Home, Search, MessageSquare, LayoutGrid, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface BottomNavProps {
@@ -10,9 +9,9 @@ interface BottomNavProps {
 
 const navItems = [
   { id: 'home', icon: Home, label: 'Feed' },
-  { id: 'explore', icon: Globe, label: 'Explore' },
+  { id: 'people', icon: Search, label: 'People' },
   { id: 'messages', icon: MessageSquare, label: 'Chat' },
-  { id: 'communities', icon: LayoutGrid, label: 'Spaces' },
+  { id: 'explore', icon: LayoutGrid, label: 'Spaces' },
   { id: 'profile', icon: User, label: 'Profile' },
 ];
 

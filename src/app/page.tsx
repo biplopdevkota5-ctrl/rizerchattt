@@ -1,4 +1,3 @@
-
 "use client";
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -38,13 +37,18 @@ import {
   Plus,
   PlusCircle,
   TrendingUp,
-  Zap
+  Zap,
+  UserPlus,
+  Check,
+  Search,
+  Clock
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
 import { 
   Dialog, 
   DialogContent, 
@@ -55,7 +59,19 @@ import {
   DialogFooter
 } from '@/components/ui/dialog';
 import { db } from '@/firebase/config';
-import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc, limit, getDocs } from 'firebase/firestore';
+import { 
+  collection, 
+  addDoc, 
+  query, 
+  orderBy, 
+  onSnapshot, 
+  serverTimestamp, 
+  doc, 
+  updateDoc, 
+  limit, 
+  getDocs,
+  where
+} from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 
@@ -74,6 +90,14 @@ export default function RizerDashboard() {
   const [isCreatingCommunity, setIsCreatingCommunity] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
+
+  // Discovery State
+  const [discoverySearch, setDiscoverySearch] = useState('');
+  const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [friends, setFriends] = useState<string[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<string[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<any[]>([]);
 
   const [editForm, setEditForm] = useState({ 
     displayName: '', 
@@ -102,6 +126,85 @@ export default function RizerDashboard() {
     });
     return () => unsubscribe();
   }, [user]);
+
+  // Real-time Discovery Data
+  useEffect(() => {
+    if (!user) return;
+    
+    // Fetch real people (excluding yourself and generic test users)
+    const q = query(
+      collection(db, 'users'), 
+      where('uid', '!=', user.uid),
+      limit(50)
+    );
+    
+    const unsubscribeUsers = onSnapshot(q, (snapshot) => {
+      const users = snapshot.docs
+        .map(doc => doc.data())
+        .filter(u => u.username && !u.username.toLowerCase().includes('test') && !u.username.toLowerCase().includes('demo')); 
+      setAllUsers(users);
+    });
+
+    const friendsRef = collection(db, 'users', user.uid, 'friends');
+    const unsubscribeFriends = onSnapshot(friendsRef, (snapshot) => {
+      setFriends(snapshot.docs.map(doc => doc.id));
+    });
+
+    const reqQuery = query(
+      collection(db, 'notifications'), 
+      where('senderId', '==', user.uid), 
+      where('type', '==', 'friend_request')
+    );
+    const unsubscribeReqs = onSnapshot(reqQuery, (snapshot) => {
+      setPendingRequests(snapshot.docs.map(doc => doc.data().recipientId));
+    });
+
+    return () => {
+      unsubscribeUsers();
+      unsubscribeFriends();
+      unsubscribeReqs();
+    };
+  }, [user]);
+
+  const handleGlobalSearch = async () => {
+    const term = discoverySearch.toLowerCase().trim().replace('@', '');
+    if (!term || !user) return;
+    
+    setIsSearching(true);
+    try {
+      const q = query(
+        collection(db, 'users'), 
+        where('username', '==', term),
+        limit(10)
+      );
+      const querySnapshot = await getDocs(q);
+      const results = querySnapshot.docs.map(doc => doc.data());
+      setSearchResults(results.filter(r => r.uid !== user.uid));
+    } catch (error) {
+      console.error("Search error:", error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSendRequest = async (friendId: string, friendName: string) => {
+    if (!user || !profile) return;
+    try {
+      await addDoc(collection(db, 'notifications'), {
+        recipientId: friendId,
+        senderId: user.uid,
+        senderName: profile.displayName || profile.username || 'User',
+        senderPhoto: profile.photoURL || '',
+        type: 'friend_request',
+        content: `sent you a friend request!`,
+        read: false,
+        timestamp: serverTimestamp()
+      });
+      toast({ title: "Request Sent", description: `We notified ${friendName}.` });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Could not send request" });
+    }
+  };
 
   // Real-time Communities
   useEffect(() => {
@@ -357,6 +460,96 @@ export default function RizerDashboard() {
                 </>
               )}
 
+              {activeTab === 'people' && (
+                <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
+                  <div className="space-y-4 text-center">
+                    <h1 className="text-3xl md:text-4xl font-headline font-bold tracking-tight">Find People</h1>
+                    <p className="text-muted-foreground text-sm max-w-md mx-auto font-medium">Search for real users on RizerChat and connect instantly.</p>
+                    
+                    <div className="max-w-md mx-auto relative group pt-4">
+                      <Input 
+                        placeholder="Search by @username..." 
+                        value={discoverySearch}
+                        onChange={(e) => setDiscoverySearch(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleGlobalSearch()}
+                        className="rounded-2xl h-12 md:h-14 pl-12 pr-4 bg-muted/40 border-none shadow-sm font-bold focus:ring-2 focus:ring-primary/20"
+                      />
+                      <Search className="absolute left-4 top-[calc(50%+8px)] -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={20} />
+                      <Button 
+                        onClick={handleGlobalSearch}
+                        className="absolute right-2 top-[calc(50%+8px)] -translate-y-1/2 h-8 md:h-10 rounded-xl px-4 md:px-6 bg-primary text-xs font-bold"
+                      >
+                        {isSearching ? <Loader2 className="animate-spin h-4 w-4" /> : 'Search'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {searchResults.length > 0 && (
+                    <div className="space-y-4">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-primary px-2">Search Results</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {searchResults.map((u) => (
+                          <Card key={u.uid} className="p-4 border-none shadow-md rounded-[1.5rem] bg-card/60 flex items-center justify-between group hover:bg-card hover:shadow-xl transition-all">
+                             <div className="flex items-center gap-4">
+                                <Avatar className="h-14 w-14 rounded-2xl border-2 border-primary/10">
+                                  <AvatarImage src={u.photoURL} className="object-cover" />
+                                  <AvatarFallback>{u.displayName?.[0]}</AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                   <p className="font-bold text-sm truncate">{u.displayName}</p>
+                                   <p className="text-[10px] text-muted-foreground font-bold">@{u.username}</p>
+                                </div>
+                             </div>
+                             {friends.includes(u.uid) ? (
+                               <Badge variant="secondary" className="bg-green-100 text-green-700 border-none px-4 py-1.5 rounded-full font-bold text-[9px]">Connected</Badge>
+                             ) : pendingRequests.includes(u.uid) ? (
+                               <Badge variant="outline" className="gap-1 text-[9px] font-bold uppercase rounded-full border-muted text-muted-foreground px-4 py-1.5"><Clock size={10} /> Pending</Badge>
+                             ) : (
+                               <Button onClick={() => handleSendRequest(u.uid, u.displayName)} size="sm" className="rounded-xl h-10 px-6 gap-2 font-bold shadow-lg shadow-primary/20">
+                                 <UserPlus size={16} /> <span className="hidden xs:inline">Add</span>
+                               </Button>
+                             )}
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2">Global Directory</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {allUsers.map((u) => (
+                        <Card key={u.uid} className="p-4 border-none shadow-md rounded-[1.5rem] bg-card/60 flex flex-col items-center text-center gap-4 group hover:bg-card hover:shadow-xl transition-all relative overflow-hidden">
+                           <div className="absolute top-0 left-0 w-full h-1 bg-primary/20" />
+                           <Avatar className="h-20 w-20 rounded-[1.5rem] border-4 border-white shadow-lg group-hover:scale-110 transition-transform">
+                              <AvatarImage src={u.photoURL} className="object-cover" />
+                              <AvatarFallback>{u.displayName?.[0]}</AvatarFallback>
+                           </Avatar>
+                           <div className="space-y-1">
+                              <h3 className="font-bold text-base tracking-tight">{u.displayName}</h3>
+                              <p className="text-[10px] text-primary font-bold uppercase tracking-tighter">@{u.username}</p>
+                              <p className="text-xs text-muted-foreground line-clamp-1 italic px-4">"{u.bio || 'New member'}"</p>
+                           </div>
+                           <div className="w-full flex gap-2">
+                             <Button 
+                               onClick={() => handleSendRequest(u.uid, u.displayName)}
+                               disabled={friends.includes(u.uid) || pendingRequests.includes(u.uid)}
+                               variant={friends.includes(u.uid) ? "secondary" : "default"}
+                               className="flex-1 rounded-xl h-10 font-bold text-xs"
+                             >
+                               {friends.includes(u.uid) ? 'Connected' : pendingRequests.includes(u.uid) ? 'Pending' : 'Connect'}
+                             </Button>
+                             <Button variant="outline" className="rounded-xl h-10 w-10 p-0" onClick={() => window.location.href = `/u/${u.username}`}>
+                               <Globe size={16} />
+                             </Button>
+                           </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {activeTab === 'messages' && (
                 <div className="flex h-full animate-in fade-in duration-300">
                   {!selectedChat ? (
@@ -502,10 +695,12 @@ export default function RizerDashboard() {
                              <p className="text-sm md:text-lg text-muted-foreground leading-relaxed">{profile?.bio || 'No bio yet.'}</p>
                              <div className="flex flex-wrap gap-2 md:gap-4 pt-4">
                                <Button onClick={() => setIsEditing(true)} className="rounded-xl md:rounded-2xl h-10 md:h-14 px-6 md:px-10 bg-primary font-bold text-sm md:text-lg">Edit Profile</Button>
-                               <Button variant="secondary" onClick={() => setShowQr(!showQr)} className="rounded-xl md:rounded-2xl h-10 md:h-14 w-10 md:w-14 p-0"><QrCode className="w-5 h-5 md:w-6 md:h-6" /></Button>
+                               <Button variant="secondary" onClick={() => setShowQr(!showQr)} className="rounded-xl md:rounded-2xl h-10 md:h-14 w-10 md:w-14 p-0 shadow-lg">
+                                 <QrCode size={20} />
+                               </Button>
                              </div>
                              {showQr && (
-                               <div className="pt-4 flex justify-center">
+                               <div className="pt-4 flex justify-center animate-in zoom-in duration-300">
                                  <Card className="p-4 bg-white rounded-xl shadow-xl"><Image src={qrCodeUrl} alt="QR" width={200} height={200} /></Card>
                                </div>
                              )}

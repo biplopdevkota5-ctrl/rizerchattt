@@ -6,17 +6,16 @@ import {
   Globe, 
   Gamepad2, 
   LayoutGrid, 
-  Video, 
   User as UserIcon, 
   Settings,
-  Flame,
-  Search,
-  PlusSquare
+  PlusSquare,
+  Search
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { id: 'home', icon: Home, label: 'Feed', color: 'text-primary' },
+  { id: 'people', icon: Search, label: 'Find Friends', color: 'text-blue-500' },
   { id: 'explore', icon: Globe, label: 'Explore', color: 'text-accent' },
   { id: 'messages', icon: MessageSquare, label: 'Chats', badge: 12 },
   { id: 'communities', icon: LayoutGrid, label: 'Communities' },
@@ -50,7 +49,7 @@ export function LeftSidebar({ activeTab, setActiveTab }: LeftSidebarProps) {
               <item.icon size={22} className={cn(activeTab !== item.id && item.color)} />
               <span className="font-bold tracking-tight">{item.label}</span>
             </div>
-            {item.badge && activeTab !== item.id && (
+            {item.badge && activeTab === 'home' && (
               <span className="bg-primary text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-lg">
                 {item.badge}
               </span>
@@ -61,13 +60,12 @@ export function LeftSidebar({ activeTab, setActiveTab }: LeftSidebarProps) {
 
       <div className="space-y-4 pt-4">
          <p className="px-4 text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Quick Actions</p>
-         <button className="w-full flex items-center gap-4 px-5 py-3 rounded-2xl bg-accent/10 text-accent hover:bg-accent/20 transition-all font-bold text-sm">
+         <button 
+           onClick={() => setActiveTab('explore')}
+           className="w-full flex items-center gap-4 px-5 py-3 rounded-2xl bg-accent/10 text-accent hover:bg-accent/20 transition-all font-bold text-sm"
+         >
             <PlusSquare size={18} />
             <span>Create Space</span>
-         </button>
-         <button className="w-full flex items-center gap-4 px-5 py-3 rounded-2xl bg-orange-500/10 text-orange-600 hover:bg-orange-500/20 transition-all font-bold text-sm">
-            <Flame size={18} />
-            <span>Go Live</span>
          </button>
       </div>
 
