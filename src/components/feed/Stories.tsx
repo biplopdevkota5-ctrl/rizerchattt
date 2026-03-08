@@ -1,4 +1,3 @@
-
 "use client";
 import { useState, useEffect } from 'react';
 import { Plus, Loader2 } from 'lucide-react';
@@ -13,7 +12,7 @@ export function Stories() {
   const [isUploading, setIsUploading] = useState(false);
 
   useEffect(() => {
-    // Listen for the 15 most recent stories across the app
+    // Listen for the 15 most recent stories globally across the app
     const q = query(
       collection(db, 'stories'), 
       orderBy('timestamp', 'desc'), 
@@ -25,6 +24,8 @@ export function Stories() {
         ...doc.data()
       }));
       setStories(fetchedStories);
+    }, (error) => {
+      console.error("Story stream error:", error);
     });
     return () => unsubscribe();
   }, []);
@@ -34,10 +35,11 @@ export function Stories() {
     setIsUploading(true);
     try {
       // For the prototype, we add a random curated image as a story
-      const randomSeed = Math.floor(Math.random() * 5000);
+      // In a real app, this would be a file upload to Firebase Storage
+      const randomSeed = Math.floor(Math.random() * 10000);
       await addDoc(collection(db, 'stories'), {
         userId: user.uid,
-        username: profile.displayName || 'User',
+        username: profile.displayName || profile.username || 'User',
         avatarUrl: profile.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
         contentUrl: `https://picsum.photos/seed/${randomSeed}/400/700`,
         type: 'image',

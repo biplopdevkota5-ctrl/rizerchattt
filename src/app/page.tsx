@@ -1,4 +1,3 @@
-
 "use client";
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -56,6 +55,7 @@ export default function RizerDashboard() {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Real-time Posts Feed
   useEffect(() => {
     if (!user) return;
     const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(25));
@@ -69,6 +69,7 @@ export default function RizerDashboard() {
     return () => unsubscribe();
   }, [user]);
 
+  // Sync edit form with profile data
   useEffect(() => {
     if (profile) {
       setEditForm({
@@ -124,12 +125,22 @@ export default function RizerDashboard() {
     if (!user) return;
     
     const updateData = {
-      ...editForm,
+      displayName: editForm.displayName,
       username: editForm.username.toLowerCase().replace(/\s/g, ''),
+      bio: editForm.bio,
+      status: editForm.status,
+      photoURL: editForm.photoURL,
       updatedAt: serverTimestamp()
     };
 
     updateDoc(doc(db, 'users', user.uid), updateData)
+      .then(() => {
+        setIsEditing(false);
+        toast({
+          title: "Changes Saved",
+          description: "Your profile has been updated successfully.",
+        });
+      })
       .catch((error) => {
         console.error("Profile update failed:", error);
         toast({
@@ -138,13 +149,6 @@ export default function RizerDashboard() {
           description: error.message || "Could not save your changes. Check your connection.",
         });
       });
-    
-    // Close editor immediately for a snappier feel
-    setIsEditing(false);
-    toast({
-      title: "Changes Saved",
-      description: "Your profile is being updated in the background.",
-    });
   };
 
   const memoizedPosts = useMemo(() => posts.map((post) => (

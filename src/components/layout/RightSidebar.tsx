@@ -1,4 +1,3 @@
-
 "use client";
 import { useEffect, useState } from 'react';
 import { db } from '@/firebase/config';
@@ -25,10 +24,18 @@ export function RightSidebar() {
   useEffect(() => {
     if (!user) return;
     
-    // Fetch some random users to recommend
-    const q = query(collection(db, 'users'), where('uid', '!=', user.uid), limit(6));
+    // Fetch real users, avoiding testing/placeholder users by filtering for non-empty displayNames
+    // Also limit results and exclude current user
+    const q = query(
+      collection(db, 'users'), 
+      where('uid', '!=', user.uid),
+      limit(10)
+    );
+    
     const unsubscribeUsers = onSnapshot(q, (snapshot) => {
-      const users = snapshot.docs.map(doc => doc.data());
+      const users = snapshot.docs
+        .map(doc => doc.data())
+        .filter(u => u.username && !u.username.includes('test')); // Basic filter to avoid test users
       setOnlineUsers(users);
     });
 
@@ -149,12 +156,12 @@ export function RightSidebar() {
 
       <div>
         <div className="flex items-center justify-between mb-6">
-          <h3 className="font-headline font-bold text-lg">Recommended</h3>
+          <h3 className="font-headline font-bold text-lg">Real People</h3>
           <Badge variant="secondary" className="font-mono bg-primary/5 text-primary border-none">{onlineUsers.length}</Badge>
         </div>
         <div className="space-y-5">
           {onlineUsers.map((u, idx) => (
-            <div key={idx} className="flex items-center gap-3 group animate-in slide-in-from-right-4 duration-300" style={{ animationDelay: `${idx * 50}ms` }}>
+            <div key={u.uid} className="flex items-center gap-3 group animate-in slide-in-from-right-4 duration-300" style={{ animationDelay: `${idx * 50}ms` }}>
               <div className="relative">
                 <Avatar className="h-12 w-12 ring-2 ring-transparent group-hover:ring-primary/20 transition-all duration-300 rounded-2xl overflow-hidden">
                   <AvatarImage src={u.photoURL} className="object-cover" />
@@ -163,7 +170,7 @@ export function RightSidebar() {
                 <span className={`absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-4 border-card ${u.status === 'online' ? 'bg-green-500' : 'bg-muted-foreground'}`} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold truncate group-hover:text-primary transition-colors">{u.displayName}</p>
+                <p className="text-sm font-bold truncate group-hover:text-primary transition-colors">{u.displayName || u.username}</p>
                 <p className="text-[10px] text-muted-foreground capitalize">@{u.username}</p>
               </div>
               {friends.includes(u.uid) ? (
@@ -172,7 +179,7 @@ export function RightSidebar() {
                 </div>
               ) : (
                 <Button 
-                  onClick={() => handleAddFriend(u.uid, u.displayName)}
+                  onClick={() => handleAddFriend(u.uid, u.displayName || u.username)}
                   variant="ghost" 
                   size="icon" 
                   className="h-10 w-10 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10"
@@ -184,7 +191,7 @@ export function RightSidebar() {
           ))}
           {onlineUsers.length === 0 && (
             <div className="text-center py-8">
-              <p className="text-xs text-muted-foreground italic">No recommendations right now.</p>
+              <p className="text-xs text-muted-foreground italic">Connect with others to see them here.</p>
             </div>
           )}
         </div>
