@@ -1,18 +1,21 @@
+
 "use client";
-import { useState, useEffect } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Plus, Loader2, Image as ImageIcon } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/firebase/config';
 import { collection, query, orderBy, limit, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
 import Image from 'next/image';
+import { useToast } from '@/hooks/use-toast';
 
 export function Stories() {
   const { profile, user } = useAuth();
+  const { toast } = useToast();
   const [stories, setStories] = useState<any[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // Listen for the 15 most recent stories globally across the app
     const q = query(
       collection(db, 'stories'), 
       orderBy('timestamp', 'desc'), 
@@ -30,33 +33,52 @@ export function Stories() {
     return () => unsubscribe();
   }, []);
 
-  const handleAddStory = async () => {
-    if (!user || !profile) return;
-    setIsUploading(true);
-    try {
-      // For the prototype, we add a random curated image as a story
-      // In a real app, this would be a file upload to Firebase Storage
-      const randomSeed = Math.floor(Math.random() * 10000);
-      await addDoc(collection(db, 'stories'), {
-        userId: user.uid,
-        username: profile.displayName || profile.username || 'User',
-        avatarUrl: profile.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
-        contentUrl: `https://picsum.photos/seed/${randomSeed}/400/700`,
-        type: 'image',
-        timestamp: serverTimestamp()
-      });
-    } catch (error) {
-      console.error("Error adding story:", error);
-    } finally {
-      setIsUploading(false);
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user || !profile) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      toast({ variant: "destructive", title: "Image too large", description: "Stories must be under 2MB." });
+      return;
     }
+
+    setIsUploading(true);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        await addDoc(collection(db, 'stories'), {
+          userId: user.uid,
+          username: profile.displayName || profile.username || 'User',
+          avatarUrl: profile.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
+          contentUrl: reader.result as string,
+          type: 'image',
+          timestamp: serverTimestamp()
+        });
+        toast({ title: "Story Posted!", description: "Your followers can now see your update." });
+      } catch (error) {
+        console.error("Error adding story:", error);
+        toast({ variant: "destructive", title: "Upload Failed" });
+      } finally {
+        setIsUploading(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+    };
+    reader.readAsDataURL(file);
   };
   
   return (
     <div className="flex gap-4 overflow-x-auto custom-scrollbar pb-6 -mx-1 px-1">
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleFileUpload} 
+        className="hidden" 
+        accept="image/*" 
+      />
+      
       {/* Create Story Button */}
       <div 
-        onClick={handleAddStory}
+        onClick={() => fileInputRef.current?.click()}
         className="flex-shrink-0 flex flex-col items-center gap-3 group cursor-pointer"
       >
         <div className="relative h-24 w-24 rounded-[2rem] overflow-hidden ring-2 ring-primary ring-offset-4 ring-offset-background transition-all group-hover:scale-105 group-active:scale-95 shadow-xl shadow-primary/10">
@@ -73,7 +95,7 @@ export function Stories() {
             </div>
           </div>
         </div>
-        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Post Story</span>
+        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">New Story</span>
       </div>
 
       {/* Story List */}
@@ -98,7 +120,7 @@ export function Stories() {
       
       {stories.length === 0 && !isUploading && (
         <div className="flex items-center justify-center h-24 px-6 text-[10px] font-bold text-muted-foreground uppercase tracking-tighter opacity-40">
-          Be the first to share...
+          Share a photo...
         </div>
       )}
     </div>

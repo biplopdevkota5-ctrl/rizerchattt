@@ -33,6 +33,7 @@
         "content": { "type": "string" },
         "imageUrl": { "type": "string" },
         "likes": { "type": "number" },
+        "likedBy": { "type": "array", "items": { "type": "string" } },
         "timestamp": { "type": "object" }
       }
     },
@@ -47,6 +48,34 @@
         "contentUrl": { "type": "string" },
         "timestamp": { "type": "object" }
       }
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User activity notification",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhoto": { "type": "string" },
+        "type": { "type": "string", "enum": ["friend_request", "like", "comment", "mention"] },
+        "content": { "type": "string" },
+        "read": { "type": "boolean" },
+        "timestamp": { "type": "object" }
+      }
+    },
+    "FriendRequest": {
+      "title": "Friend Request",
+      "description": "Pending friendship connection",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromPhoto": { "type": "string" },
+        "toId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "timestamp": { "type": "object" }
+      }
     }
   },
   "auth": {
@@ -59,7 +88,7 @@
     },
     "/users/{userId}/friends/{friendId}": {
       "schema": { "type": "object", "properties": { "addedAt": { "type": "object" }, "displayName": { "type": "string" } } },
-      "description": "User friendship subcollection"
+      "description": "User friendship connections"
     },
     "/posts/{postId}": {
       "schema": "#/backend/entities/Post",
@@ -67,7 +96,15 @@
     },
     "/stories/{storyId}": {
       "schema": "#/backend/entities/Story",
-      "description": "User stories"
+      "description": "Global user stories"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "#/backend/entities/Notification",
+      "description": "User notifications"
+    },
+    "/friendRequests/{requestId}": {
+      "schema": "#/backend/entities/FriendRequest",
+      "description": "Pending connections"
     }
   }
 }

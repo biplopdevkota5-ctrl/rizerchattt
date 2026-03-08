@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, useRef, useEffect } from 'react';
 import { 
@@ -11,7 +12,11 @@ import {
   Languages,
   ChevronLeft,
   Loader2,
-  Lock
+  Lock,
+  X,
+  PhoneOff,
+  VideoOff,
+  MicOff
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -46,6 +51,7 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
   const [input, setInput] = useState('');
   const [isTranslating, setIsTranslating] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [callState, setCallState] = useState<'idle' | 'calling' | 'video'>('idle');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -93,7 +99,7 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
       });
     } catch (error) {
       console.error("Error sending message:", error);
-      toast({ variant: "destructive", title: "Message failed", description: "Couldn't send your message." });
+      toast({ variant: "destructive", title: "Message failed" });
     }
   };
 
@@ -104,22 +110,43 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
       const result = await translateMessage({ message: message.text, targetLanguage: targetLang });
       setMessages(prev => prev.map(m => m.id === message.id ? { ...m, translatedText: result.translatedMessage } : m));
     } catch (error) {
-      toast({ title: "AI Busy", description: "Translation service is currently unavailable." });
+      toast({ title: "AI Busy", description: "Translation service unavailable." });
     } finally {
       setIsTranslating(false);
     }
   };
 
-  const handleVoiceInput = async () => {
-    setIsListening(true);
-    setTimeout(() => {
-      setInput(prev => (prev ? prev + " " : "") + "Voice input transcribed by RizerAI...");
-      setIsListening(false);
-    }, 1500);
+  const startCall = (type: 'calling' | 'video') => {
+    setCallState(type);
+    toast({ title: `${type === 'video' ? 'Video' : 'Voice'} Call started`, description: `Connecting to ${chatName}...` });
   };
 
   return (
-    <div className="flex flex-col h-full bg-card overflow-hidden border-none">
+    <div className="flex flex-col h-full bg-card overflow-hidden border-none relative">
+      {/* Call Overlay */}
+      {callState !== 'idle' && (
+        <div className="absolute inset-0 z-[100] bg-slate-900 flex flex-col items-center justify-center p-8 animate-in fade-in zoom-in duration-300">
+          <div className="relative">
+            <Avatar className="h-40 w-40 border-4 border-primary/20 rounded-full animate-pulse">
+              <AvatarImage src={chatPhoto} className="object-cover" />
+              <AvatarFallback className="text-4xl">{chatName?.[0]}</AvatarFallback>
+            </Avatar>
+            <div className="absolute -bottom-2 right-4 bg-primary p-3 rounded-full border-4 border-slate-900">
+               {callState === 'video' ? <Video size={24} className="text-white" /> : <Phone size={24} className="text-white" />}
+            </div>
+          </div>
+          <div className="mt-8 text-center space-y-2">
+            <h2 className="text-white text-3xl font-headline font-bold">{chatName}</h2>
+            <p className="text-primary font-bold tracking-widest uppercase text-sm animate-pulse">Calling...</p>
+          </div>
+          <div className="mt-auto flex gap-6 pb-20">
+             <Button variant="outline" className="h-16 w-16 rounded-full bg-white/10 border-white/20 text-white hover:bg-white/20"><MicOff size={28} /></Button>
+             <Button onClick={() => setCallState('idle')} className="h-16 w-16 rounded-full bg-destructive hover:bg-destructive/90 text-white shadow-2xl shadow-destructive/40"><PhoneOff size={28} /></Button>
+             <Button variant="outline" className="h-16 w-16 rounded-full bg-white/10 border-white/20 text-white hover:bg-white/20"><VideoOff size={28} /></Button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="h-20 border-b flex items-center justify-between px-6 bg-background/50 backdrop-blur-xl z-10">
         <div className="flex items-center gap-4">
@@ -129,24 +156,21 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
           <div className="relative">
             <Avatar className="h-12 w-12 border-2 border-primary/20 rounded-2xl">
               <AvatarImage src={chatPhoto || `https://picsum.photos/seed/${chatId}/200/200`} className="object-cover" />
-              <AvatarFallback>RC</AvatarFallback>
+              <AvatarFallback>{chatName?.[0]}</AvatarFallback>
             </Avatar>
             <span className="absolute bottom-0 right-0 h-3.5 w-3.5 bg-green-500 rounded-full border-4 border-background" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <p className="text-sm font-bold truncate max-w-[150px] md:max-w-none">{chatName || 'Direct Message'}</p>
-              <Lock size={12} className="text-muted-foreground/50" />
-            </div>
+            <p className="text-sm font-bold truncate max-w-[150px]">{chatName || 'Direct Message'}</p>
             <div className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
-              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Active Now</p>
+              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Online</p>
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1 md:gap-3">
-          <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl hidden sm:flex"><Phone size={22} /></Button>
-          <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl hidden sm:flex"><Video size={22} /></Button>
+          <Button onClick={() => startCall('calling')} variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl"><Phone size={22} /></Button>
+          <Button onClick={() => startCall('video')} variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl"><Video size={22} /></Button>
           <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-primary rounded-xl"><MoreVertical size={22} /></Button>
         </div>
       </div>
@@ -169,7 +193,7 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
               )}
             >
               <div className={cn(
-                "p-4 rounded-[1.5rem] text-sm shadow-xl relative group transition-all hover:scale-[1.01]",
+                "p-4 rounded-[1.5rem] text-sm shadow-xl relative group transition-all",
                 m.senderId === user?.uid 
                   ? "bg-primary text-primary-foreground rounded-tr-none shadow-primary/20" 
                   : "bg-white text-foreground rounded-tl-none shadow-black/5"
@@ -181,14 +205,12 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
                     <span>{m.translatedText}</span>
                   </div>
                 )}
-                
                 <button 
                   onClick={() => handleTranslate(m, 'Spanish')}
                   className={cn(
                     "absolute top-0 opacity-0 group-hover:opacity-100 p-2 bg-background shadow-lg rounded-xl text-primary transition-all hover:scale-110",
                     m.senderId === user?.uid ? "-left-12" : "-right-12"
                   )}
-                  title="Translate with RizerAI"
                 >
                   <Languages size={16} />
                 </button>
@@ -214,7 +236,6 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
             className="flex-1 bg-transparent border-none focus:ring-0 resize-none py-3 px-2 text-sm max-h-40 min-h-[48px] outline-none font-medium"
           />
           <div className="flex items-center gap-1.5 shrink-0 pr-1">
-            <Button variant="ghost" size="icon" className="h-12 w-12 text-muted-foreground hover:text-primary rounded-2xl"><Smile size={22} /></Button>
             <Button 
               variant="ghost" 
               size="icon" 
@@ -222,7 +243,6 @@ export function ChatWindow({ chatId, chatName, chatPhoto, onBack }: ChatWindowPr
                 "h-12 w-12 transition-all rounded-2xl", 
                 isListening ? "text-destructive bg-destructive/10 animate-pulse" : "text-muted-foreground hover:text-primary"
               )}
-              onClick={handleVoiceInput}
             >
               <Mic size={22} />
             </Button>
