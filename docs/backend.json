@@ -1,134 +1,867 @@
-
 {
   "entities": {
-    "User": {
-      "title": "User",
-      "description": "A user profile in the Rizer Chat system",
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
       "type": "object",
+      "description": "Represents a user account on the Rizer Chat platform, containing personal information and references to their relationships and activities.",
       "properties": {
-        "uid": { "type": "string" },
-        "displayName": { "type": "string" },
-        "username": { "type": "string" },
-        "email": { "type": "string" },
-        "photoURL": { "type": "string" },
-        "status": { "type": "string", "enum": ["online", "away", "offline", "busy"] },
-        "bio": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "privacy": {
-          "type": "object",
-          "properties": {
-            "showOnlineStatus": { "type": "boolean" },
-            "allowFriendRequests": { "type": "boolean" }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique username chosen by the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Unique email address of the user, used for login and password recovery.",
+          "format": "email"
+        },
+        "profilePictureUrl": {
+          "type": "string",
+          "description": "URL to the user's profile picture.",
+          "format": "uri"
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "The user's date of birth.",
+          "format": "date"
+        },
+        "bio": {
+          "type": "string",
+          "description": "A short biographical description provided by the user."
+        },
+        "joinDate": {
+          "type": "string",
+          "description": "Timestamp when the user registered on the platform.",
+          "format": "date-time"
+        },
+        "lastOnline": {
+          "type": "string",
+          "description": "Timestamp of the user's last known online presence or activity. (Relationship: UserProfile dynamic presence)",
+          "format": "date-time"
+        },
+        "communityIds": {
+          "type": "array",
+          "description": "References to Communities the user is a member of. (Relationship: UserProfile N:N Community)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "friendshipIds": {
+          "type": "array",
+          "description": "References to Friendship entities associated with this user, representing both incoming/outgoing requests and accepted friendships. (Relationship: UserProfile N:N Friendship)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blockedUserIds": {
+          "type": "array",
+          "description": "References to UserProfiles that this user has blocked. (Relationship: UserProfile N:N UserProfile)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "savedPostIds": {
+          "type": "array",
+          "description": "References to Posts saved by this user. (Relationship: UserProfile N:N Post)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "likedPostIds": {
+          "type": "array",
+          "description": "References to Posts liked by this user. (Relationship: UserProfile N:N Post)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "viewedStoryIds": {
+          "type": "array",
+          "description": "References to Stories that this user has viewed. (Relationship: UserProfile N:N Story)",
+          "items": {
+            "type": "string"
           }
         }
       },
-      "required": ["uid", "email", "username"]
+      "required": [
+        "id",
+        "username",
+        "email",
+        "profilePictureUrl",
+        "dateOfBirth",
+        "bio",
+        "joinDate",
+        "communityIds",
+        "friendshipIds",
+        "blockedUserIds",
+        "savedPostIds",
+        "likedPostIds",
+        "viewedStoryIds"
+      ]
     },
-    "Post": {
-      "title": "Post",
-      "description": "A social feed post",
+    "Friendship": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Friendship",
       "type": "object",
+      "description": "Represents a friendship relationship or request between two users, including its current status.",
       "properties": {
-        "authorId": { "type": "string" },
-        "content": { "type": "string" },
-        "imageUrl": { "type": "string" },
-        "likes": { "type": "number" },
-        "likedBy": { "type": "array", "items": { "type": "string" } },
-        "timestamp": { "type": "object" }
-      }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Friendship entity."
+        },
+        "userOneId": {
+          "type": "string",
+          "description": "Reference to the first UserProfile involved in the friendship. To maintain consistency, this could be the ID of the user who initiated the request or the alphabetically first ID. (Relationship: UserProfile 1:N Friendship)"
+        },
+        "userTwoId": {
+          "type": "string",
+          "description": "Reference to the second UserProfile involved in the friendship. (Relationship: UserProfile 1:N Friendship)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the friendship request or relationship (e.g., 'pending', 'accepted', 'declined', 'blocked')."
+        },
+        "actionUserId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who last took action on this friendship (e.g., sent request, accepted, declined, blocked). (Relationship: UserProfile 1:N Friendship)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the friendship entity was created (e.g., when the request was sent).",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the friendship status was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userOneId",
+        "userTwoId",
+        "status",
+        "actionUserId",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Community": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Community",
-      "description": "A group community for users to join",
       "type": "object",
+      "description": "Represents a user-created community with specific channels for interaction, similar to Discord servers.",
       "properties": {
-        "name": { "type": "string" },
-        "description": { "type": "string" },
-        "icon": { "type": "string" },
-        "banner": { "type": "string" },
-        "ownerId": { "type": "string" },
-        "memberCount": { "type": "number" },
-        "createdAt": { "type": "object" }
-      }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Community entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the community."
+        },
+        "iconUrl": {
+          "type": "string",
+          "description": "URL to the community's icon image.",
+          "format": "uri"
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the community's purpose or theme."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who created and owns this community. (Relationship: UserProfile 1:N Community)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the community was created.",
+          "format": "date-time"
+        },
+        "memberIds": {
+          "type": "array",
+          "description": "References to UserProfiles who are members of this community. (Relationship: Community N:N UserProfile)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "iconUrl",
+        "description",
+        "ownerId",
+        "createdAt",
+        "memberIds"
+      ]
     },
     "Channel": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Channel",
-      "description": "A channel within a community",
       "type": "object",
+      "description": "Represents a specific text or voice channel within a Community.",
       "properties": {
-        "name": { "type": "string" },
-        "type": { "type": "string", "enum": ["text", "voice"] },
-        "createdAt": { "type": "object" }
-      }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Channel entity."
+        },
+        "communityId": {
+          "type": "string",
+          "description": "Reference to the Community this channel belongs to. (Relationship: Community 1:N Channel)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the channel."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of channel (e.g., 'text' for chat, 'voice' for voice communication)."
+        },
+        "description": {
+          "type": "string",
+          "description": "An optional description for the channel."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the channel was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "communityId",
+        "name",
+        "type",
+        "createdAt"
+      ]
+    },
+    "Conversation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Conversation",
+      "type": "object",
+      "description": "Represents a private or group chat session between users, separate from community channels.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Conversation entity."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of conversation (e.g., 'private' for one-to-one, 'group' for multiple users)."
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "References to UserProfiles participating in this conversation. (Relationship: UserProfile N:N Conversation)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the conversation (primarily for group chats, optional for private chats)."
+        },
+        "iconUrl": {
+          "type": "string",
+          "description": "URL to the icon image for group chats.",
+          "format": "uri"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the conversation was initiated.",
+          "format": "date-time"
+        },
+        "lastMessageId": {
+          "type": "string",
+          "description": "Reference to the most recent Message in this conversation for quick display. (Relationship: Message 1:1 Conversation)"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "participantIds",
+        "createdAt"
+      ]
     },
     "Message": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Message",
-      "description": "A message in a chat or channel",
       "type": "object",
+      "description": "Represents a single message sent within a conversation or a community channel.",
       "properties": {
-        "senderId": { "type": "string" },
-        "senderName": { "type": "string" },
-        "senderPhoto": { "type": "string" },
-        "text": { "type": "string" },
-        "timestamp": { "type": "object" },
-        "type": { "type": "string" }
-      }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Message entity."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who sent this message. (Relationship: UserProfile 1:N Message)"
+        },
+        "content": {
+          "type": "string",
+          "description": "The text content of the message."
+        },
+        "mediaUrls": {
+          "type": "array",
+          "description": "Array of URLs to any attached media files (images, videos, voice recordings, documents).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the message was sent.",
+          "format": "date-time"
+        },
+        "editedAt": {
+          "type": "string",
+          "description": "Timestamp when the message was last edited. Null if not edited.",
+          "format": "date-time"
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Indicates if the message has been marked as deleted."
+        },
+        "replyToMessageId": {
+          "type": "string",
+          "description": "Reference to another Message if this message is a reply. (Relationship: Message 1:N Message)"
+        },
+        "emojiReactions": {
+          "type": "array",
+          "description": "An array of objects representing emoji reactions, each containing the reacting user's ID and the emoji.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "readByParticipantIds": {
+          "type": "array",
+          "description": "References to UserProfiles who have read this message. (Relationship: UserProfile N:N Message)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "originalLanguage": {
+          "type": "string",
+          "description": "The ISO 639-1 code for the original language of the message content, if detected or provided."
+        },
+        "translatedContent": {
+          "type": "string",
+          "description": "The translated text content of the message, if translation has been applied."
+        },
+        "conversationId": {
+          "type": "string",
+          "description": "Reference to the Conversation this message belongs to (mutually exclusive with channelId). (Relationship: Conversation 1:N Message)"
+        },
+        "channelId": {
+          "type": "string",
+          "description": "Reference to the Channel this message belongs to (mutually exclusive with conversationId). (Relationship: Channel 1:N Message)"
+        }
+      },
+      "required": [
+        "id",
+        "senderId",
+        "content",
+        "createdAt",
+        "deleted",
+        "emojiReactions",
+        "readByParticipantIds"
+      ]
+    },
+    "Post": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Post",
+      "type": "object",
+      "description": "Represents a social media post created by a user, which can include text, images, or videos.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Post entity."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who created this post. (Relationship: UserProfile 1:N Post)"
+        },
+        "content": {
+          "type": "string",
+          "description": "The text content of the post."
+        },
+        "mediaUrls": {
+          "type": "array",
+          "description": "Array of URLs to any attached media files (images, videos).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the post was created.",
+          "format": "date-time"
+        },
+        "likedByUserIds": {
+          "type": "array",
+          "description": "References to UserProfiles who have liked this post. (Relationship: UserProfile N:N Post)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "commentIds": {
+          "type": "array",
+          "description": "References to Comment entities associated with this post. (Relationship: Post 1:N Comment)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "savedByUserIds": {
+          "type": "array",
+          "description": "References to UserProfiles who have saved this post. (Relationship: UserProfile N:N Post)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "authorId",
+        "content",
+        "createdAt",
+        "likedByUserIds",
+        "commentIds",
+        "savedByUserIds"
+      ]
+    },
+    "Comment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Comment",
+      "type": "object",
+      "description": "Represents a comment made by a user on a Post.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Comment entity."
+        },
+        "postId": {
+          "type": "string",
+          "description": "Reference to the Post this comment belongs to. (Relationship: Post 1:N Comment)"
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who authored this comment. (Relationship: UserProfile 1:N Comment)"
+        },
+        "content": {
+          "type": "string",
+          "description": "The text content of the comment."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the comment was created.",
+          "format": "date-time"
+        },
+        "replyToCommentId": {
+          "type": "string",
+          "description": "Reference to another Comment if this comment is a reply to it. (Relationship: Comment 1:N Comment)"
+        }
+      },
+      "required": [
+        "id",
+        "postId",
+        "authorId",
+        "content",
+        "createdAt"
+      ]
+    },
+    "Story": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Story",
+      "type": "object",
+      "description": "Represents a short-lived image or video story uploaded by a user, visible for 24 hours.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Story entity."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who uploaded this story. (Relationship: UserProfile 1:N Story)"
+        },
+        "mediaUrl": {
+          "type": "string",
+          "description": "URL to the image or short video content of the story.",
+          "format": "uri"
+        },
+        "caption": {
+          "type": "string",
+          "description": "Optional text caption for the story."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the story was created/uploaded.",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "description": "Timestamp when the story is set to automatically disappear (24 hours after creation).",
+          "format": "date-time"
+        },
+        "viewedByUserIds": {
+          "type": "array",
+          "description": "References to UserProfiles who have viewed this story. (Relationship: UserProfile N:N Story)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "authorId",
+        "mediaUrl",
+        "createdAt",
+        "expiresAt",
+        "viewedByUserIds"
+      ]
     },
     "Notification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Notification",
-      "description": "A user notification",
       "type": "object",
+      "description": "Represents a real-time notification sent to a user for various activities on the platform.",
       "properties": {
-        "recipientId": { "type": "string" },
-        "senderId": { "type": "string" },
-        "senderName": { "type": "string" },
-        "senderPhoto": { "type": "string" },
-        "type": { "type": "string" },
-        "content": { "type": "string" },
-        "read": { "type": "boolean" },
-        "timestamp": { "type": "object" }
-      }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Notification entity."
+        },
+        "recipientId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who is to receive this notification. (Relationship: UserProfile 1:N Notification)"
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of notification (e.g., 'message', 'friend_request', 'post_like', 'comment', 'mention', 'community_invite', 'call_missed')."
+        },
+        "message": {
+          "type": "string",
+          "description": "A human-readable text message for the notification."
+        },
+        "sourceEntityId": {
+          "type": "string",
+          "description": "Reference to the specific entity (e.g., Message, Post, Friendship) that triggered this notification."
+        },
+        "sourceEntityType": {
+          "type": "string",
+          "description": "The type of the source entity (e.g., 'Message', 'Post', 'Friendship', 'Comment', 'Community', 'Story')."
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Indicates whether the recipient has read this notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the notification was generated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "recipientId",
+        "type",
+        "message",
+        "sourceEntityId",
+        "sourceEntityType",
+        "isRead",
+        "createdAt"
+      ]
+    },
+    "GameSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "GameSession",
+      "type": "object",
+      "description": "Represents an ongoing or completed session of a built-in game between users.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the GameSession entity."
+        },
+        "gameType": {
+          "type": "string",
+          "description": "The type of game being played (e.g., 'TicTacToe', 'Snake', 'MemoryCard')."
+        },
+        "playerIds": {
+          "type": "array",
+          "description": "References to UserProfiles participating in this game session. (Relationship: UserProfile N:N GameSession)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the game session (e.g., 'waiting_for_players', 'in_progress', 'finished', 'aborted')."
+        },
+        "currentGameState": {
+          "type": "string",
+          "description": "A JSON string representing the complete current state of the game, allowing for session persistence."
+        },
+        "winnerId": {
+          "type": "string",
+          "description": "Reference to the UserProfile who won the game, if applicable and the game is finished. (Relationship: UserProfile 1:N GameSession)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the game session was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the game session's state was last updated.",
+          "format": "date-time"
+        },
+        "startedAt": {
+          "type": "string",
+          "description": "Timestamp when the game officially started.",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "description": "Timestamp when the game officially ended.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "gameType",
+        "playerIds",
+        "status",
+        "currentGameState",
+        "createdAt"
+      ]
     }
   },
   "auth": {
-    "providers": ["password", "google.com"]
+    "providers": [
+      "password",
+      "anonymous"
+    ]
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": "#/backend/entities/User",
-      "description": "User profile data"
-    },
-    "/users/{userId}/friends/{friendId}": {
-      "schema": { "type": "object", "properties": { "uid": { "type": "string" }, "addedAt": { "type": "object" } } },
-      "description": "A user's friends list"
-    },
-    "/posts/{postId}": {
-      "schema": "#/backend/entities/Post",
-      "description": "Social feed posts"
-    },
-    "/communities/{communityId}": {
-      "schema": "#/backend/entities/Community",
-      "description": "User created communities"
-    },
-    "/communities/{communityId}/channels/{channelId}": {
-      "schema": "#/backend/entities/Channel",
-      "description": "Channels within a community"
-    },
-    "/communities/{communityId}/channels/{channelId}/messages/{messageId}": {
-      "schema": "#/backend/entities/Message",
-      "description": "Messages in a community channel"
-    },
-    "/chats/{chatId}/messages/{messageId}": {
-      "schema": "#/backend/entities/Message",
-      "description": "Private chat messages"
-    },
-    "/notifications/{notificationId}": {
-      "schema": "#/backend/entities/Notification",
-      "description": "User notifications"
-    },
-    "/stories/{storyId}": {
-      "schema": { "type": "object", "properties": { "userId": { "type": "string" }, "contentUrl": { "type": "string" }, "timestamp": { "type": "object" } } },
-      "description": "User stories"
-    }
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profiles. Each user can only read/write their own profile. Path-based ownership: `request.auth.uid` must match `{userId}`. Contains direct references to communities, friendships, etc., for lookup, but actual authorization for those entities occurs on their respective documents.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user, corresponding to `request.auth.uid`."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/notifications/{notificationId}",
+        "definition": {
+          "entityName": "Notification",
+          "schema": {
+            "$ref": "#/backend/entities/Notification"
+          },
+          "description": "Stores real-time notifications for a specific user. Access is strictly private; only the `recipientId` (which matches the `{userId}` in the path) can read or modify their notifications. Supports listing a user's notifications efficiently.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who is the recipient of the notification."
+            },
+            {
+              "name": "notificationId",
+              "description": "The unique identifier of the notification."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/friendships/{friendshipId}",
+        "definition": {
+          "entityName": "Friendship",
+          "schema": {
+            "$ref": "#/backend/entities/Friendship"
+          },
+          "description": "Manages friendship requests and relationships between two users. Access is granted to both `userOneId` and `userTwoId` listed in the document. Supports querying a user's friendships by checking if `request.auth.uid` is `userOneId` or `userTwoId`.",
+          "params": [
+            {
+              "name": "friendshipId",
+              "description": "The unique identifier for the friendship entity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/communities/{communityId}",
+        "definition": {
+          "entityName": "Community",
+          "schema": {
+            "$ref": "#/backend/entities/Community"
+          },
+          "description": "Represents user-created communities. The `ownerId` has full control, and `memberIds` determines member access. To support QAPs, rules will allow listing and reading community details if `request.auth.uid` is in `memberIds` (or if public), but content within subcollections (channels, messages) will have stricter rules based on denormalized membership.",
+          "params": [
+            {
+              "name": "communityId",
+              "description": "The unique identifier for the community."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/communities/{communityId}/channels/{channelId}",
+        "definition": {
+          "entityName": "Channel",
+          "schema": {
+            "$ref": "#/backend/entities/Channel"
+          },
+          "description": "Represents a channel within a community. Access depends on community membership. Each `Channel` document **MUST** include denormalized `communityOwnerId` and `communityMembers` map (e.g., `{uid1: true, uid2: true}`) from its parent Community to ensure authorization independence. Rules check `request.auth.uid` against these denormalized fields.",
+          "params": [
+            {
+              "name": "communityId",
+              "description": "The unique identifier of the parent community."
+            },
+            {
+              "name": "channelId",
+              "description": "The unique identifier for the channel."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/communities/{communityId}/channels/{channelId}/messages/{messageId}",
+        "definition": {
+          "entityName": "Message",
+          "schema": {
+            "$ref": "#/backend/entities/Message"
+          },
+          "description": "Stores messages sent within a community channel. Access depends on community membership. Each `Message` document **MUST** include denormalized `communityOwnerId` and `communityMembers` map (e.g., `{uid1: true, uid2: true}`) from its grandparent Community for authorization independence. Rules check `request.auth.uid` against these denormalized fields to permit reads/writes.",
+          "params": [
+            {
+              "name": "communityId",
+              "description": "The unique identifier of the grandparent community."
+            },
+            {
+              "name": "channelId",
+              "description": "The unique identifier of the parent channel."
+            },
+            {
+              "name": "messageId",
+              "description": "The unique identifier for the message."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/conversations/{conversationId}",
+        "definition": {
+          "entityName": "Conversation",
+          "schema": {
+            "$ref": "#/backend/entities/Conversation"
+          },
+          "description": "Represents private or group chat conversations. Access is restricted to `participantIds`. Documents include `participantIds` array for rules to check `request.auth.uid in resource.data.participantIds` for read/write access and to support QAPs (e.g., listing conversations for a user).",
+          "params": [
+            {
+              "name": "conversationId",
+              "description": "The unique identifier for the conversation."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/conversations/{conversationId}/messages/{messageId}",
+        "definition": {
+          "entityName": "Message",
+          "schema": {
+            "$ref": "#/backend/entities/Message"
+          },
+          "description": "Stores messages sent within a private or group conversation. Access depends on conversation participation. Each `Message` document **MUST** include denormalized `conversationParticipantIds` map (e.g., `{uid1: true, uid2: true}`) from its parent `Conversation` for authorization independence. Rules check `request.auth.uid` against these denormalized fields.",
+          "params": [
+            {
+              "name": "conversationId",
+              "description": "The unique identifier of the parent conversation."
+            },
+            {
+              "name": "messageId",
+              "description": "The unique identifier for the message."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/posts/{postId}",
+        "definition": {
+          "entityName": "Post",
+          "schema": {
+            "$ref": "#/backend/entities/Post"
+          },
+          "description": "Stores social media posts. Typically public for reads by authenticated users, with write access restricted to the `authorId`. `authorId` is directly on the document, enabling easy rule checks. Supports QAPs for listing posts by author or creation time.",
+          "params": [
+            {
+              "name": "postId",
+              "description": "The unique identifier for the post."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/posts/{postId}/comments/{commentId}",
+        "definition": {
+          "entityName": "Comment",
+          "schema": {
+            "$ref": "#/backend/entities/Comment"
+          },
+          "description": "Stores comments made on a post. Read access is typically public if the parent post is public. Write access is usually for authenticated users, with some management rights for the `postAuthorId`. Each `Comment` document **MUST** include denormalized `postAuthorId` from its parent `Post` for authorization independence, allowing `postAuthorId` to manage comments without a `get()`.",
+          "params": [
+            {
+              "name": "postId",
+              "description": "The unique identifier of the parent post."
+            },
+            {
+              "name": "commentId",
+              "description": "The unique identifier for the comment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/stories/{storyId}",
+        "definition": {
+          "entityName": "Story",
+          "schema": {
+            "$ref": "#/backend/entities/Story"
+          },
+          "description": "Stores short-lived stories. Read access is often public or friend-restricted. Write access is restricted to the `authorId`. `authorId` is directly on the document. Supports QAPs for listing active stories or stories by author, with rules checking `request.auth.uid` against `authorId` for write operations.",
+          "params": [
+            {
+              "name": "storyId",
+              "description": "The unique identifier for the story."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/game_sessions/{gameSessionId}",
+        "definition": {
+          "entityName": "GameSession",
+          "schema": {
+            "$ref": "#/backend/entities/GameSession"
+          },
+          "description": "Manages game sessions. Access is restricted to the `playerIds` array in the document. Rules will check if `request.auth.uid` is in `resource.data.playerIds` for read/write permissions. Supports QAPs for listing game sessions a user is part of.",
+          "params": [
+            {
+              "name": "gameSessionId",
+              "description": "The unique identifier for the game session."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure for Rizer Chat prioritizes **Authorization Independence** and **Structural Segregation** to ensure robust, debuggable security rules and efficient data access. \n\n**Authorization Independence (CRITICAL) & Denormalization Strategy:**\nTo eliminate `get()` calls in security rules and enable atomic operations, authorization context is denormalized directly into subcollection documents. This is a core aspect of the design:\n\n1.  **Community Channels & Messages:** A `Channel` document's access depends on its parent `Community`'s membership. Therefore, each `Channel` document at `/communities/{communityId}/channels/{channelId}` will include denormalized `communityOwnerId` and a `communityMembers` map (e.g., `{uid1: true, uid2: true}`) copied from its parent `Community`. Similarly, a `Message` document within a channel, located at `/communities/{communityId}/channels/{channelId}/messages/{messageId}`, will denormalize the `communityOwnerId` and `communityMembers` from its grandparent `Community` into its own fields. This allows rules to check `request.auth.uid in resource.data.communityMembers` directly without cross-document reads.\n\n2.  **Conversation Messages:** A `Message` document within a conversation, located at `/conversations/{conversationId}/messages/{messageId}`, will denormalize the `conversationParticipantIds` map (e.g., `{uid1: true, uid2: true}`) from its parent `Conversation` document into its own fields. Rules can then verify `request.auth.uid in resource.data.conversationParticipantIds` without `get()` operations.\n\n3.  **Post Comments:** A `Comment` document's access depends on its parent `Post`. Each `Comment` document at `/posts/{postId}/comments/{commentId}` will include the `postAuthorId` denormalized from its parent `Post` document. This allows the post author to manage comments without requiring a `get()` call to the parent post.\n\n**Query as per Rules (QAPs) & Structural Segregation:**\n\n1.  **User Profiles and Notifications:** Private data for each user is organized under `/users/{userId}`. This path directly enforces `request.auth.uid == userId` for read/write access. User-specific notifications are nested under `/users/{userId}/notifications/{notificationId}`, allowing efficient `list` queries for a user's notifications while rules strictly enforce ownership.\n\n2.  **Friendships, Conversations, Game Sessions:** These are collaborative entities where access is determined by a set of participants. They reside in top-level collections (`/friendships`, `/conversations`, `/game_sessions`). To support QAPs, documents in these collections include `userOneId`/`userTwoId` (Friendship), `participantIds` (Conversation), and `playerIds` (GameSession). Rules will enforce `request.auth.uid` being one of the permitted IDs. Clients will query using `where('participantIds', 'array-contains', request.auth.uid)` or similar, and the rules will validate this on the server, ensuring no unauthorized documents are returned.\n\n3.  **Communities, Posts, Stories:** These entities are designed to support broader visibility while maintaining creator/member controls. Communities (`/communities/{communityId}`) can be listed (e.g., by name or description for discovery), but content access (channels, messages) is restricted by the `memberIds` array (denormalized into subcollections). Posts (`/posts/{postId}`) and Stories (`/stories/{storyId}`) are typically public for reads by authenticated users, and `list` queries can fetch by `createdAt` or `authorId`. Writes are restricted to the `authorId`.\n\n**Access Modeling & Consistency:**\n\n*   **Path-Based Ownership:** Used for `UserProfile` and `Notification` to link data directly to the authenticated user.\n*   **Hierarchical Paths:** Extensively used for 1:N relationships (`Community -> Channel -> Message`, `Conversation -> Message`, `Post -> Comment`) to naturally structure data and simplify access patterns.\n*   **Membership Maps:** For collaborative entities like `Community`, `Conversation`, and `GameSession`, the `memberIds`, `participantIds`, `playerIds` arrays are used for authorization checks. For denormalization into subcollections, a map (`{uid: true}`) is preferred for rule efficiency but we adhere to the schema's array format for the entity itself.\n*   **Consistent Naming:** Wildcards are descriptive (e.g., `{userId}`, `{communityId}`), and authorization fields like `ownerId`, `authorId`, `senderId`, `recipientId` are used consistently.\n*   **Explicit State:** `status` field for `Friendship` and `GameSession` explicitly models their lifecycle stages.\n\nThis structure ensures that security rules are straightforward, relying primarily on `request.auth.uid` checks against fields within the current `resource.data` or its path, without complex `get()` operations that could introduce performance bottlenecks or security vulnerabilities due to non-atomic rule evaluations."
   }
 }

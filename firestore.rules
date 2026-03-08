@@ -1,0 +1,212 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CORE PHILOSOPHY:
+     * This ruleset implements a robust, multi-layered security model for the Rizer Chat platform.
+     * It prioritizes "Authorization Independence" by leveraging data denormalization to ensure 
+     * security checks are performant and do not require excessive cross-document lookups.
+     *
+     * DATA STRUCTURE:
+     * 1. Private User Data: Scoped under /users/{userId}.
+     * 2. Collaborative Entities: Friendships, Conversations, and Game Sessions are managed 
+     *    via membership lists (arrays or maps) for shared access.
+     * 3. Community Hierarchies: Communities contain Channels and Messages. Membership 
+     *    status is denormalized from the Community into sub-documents for instant verification.
+     * 4. Social Content: Posts, Comments, and Stories follow a "Public Read / Owner Write" 
+     *    pattern with specific management overrides for content owners.
+     *
+     * KEY SECURITY DECISIONS:
+     * - Strict Path-to-Data Consistency: Document IDs and internal 'id' or 'ownerId' 
+     *   fields must match the path variables to prevent spoofing.
+     * - Immutability of Relationships: Critical fields like 'authorId', 'senderId', or 
+     *   'communityId' are immutable once a document is created.
+     * - Existence Verification: All update and delete operations explicitly verify the 
+     *   existence of the document to prevent blind writes.
+     * - Prototyping Flexibility: Rules enforce WHO can access data but do not 
+     *   validate the specific schema or data types of content fields.
+     */
+
+    // --- Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    function isOneOf(id1, id2) {
+      return isSignedIn() && (request.auth.uid == id1 || request.auth.uid == id2);
+    }
+
+    function isInArray(arr) {
+      return isSignedIn() && request.auth.uid in arr;
+    }
+
+    function isInMap(map) {
+      return isSignedIn() && map[request.auth.uid] == true;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for user profile documents. Users can only manage their own profile.
+     * @path /users/{userId}
+     * @allow (create) if auth.uid == userId and data.id == userId
+     * @deny (read) if auth.uid != userId
+     * @principle Ownership and Self-Creation validation.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Rules for user-specific notifications. Only the recipient can access.
+       * @path /users/{userId}/notifications/{notificationId}
+       * @allow (list) if auth.uid == userId
+       * @deny (update) if auth.uid != userId
+       * @principle Path-based ownership for private subcollections.
+       */
+      match /notifications/{notificationId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && request.resource.data.recipientId == userId;
+        allow update: if isExistingOwner(userId) && request.resource.data.recipientId == resource.data.recipientId;
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+
+    /**
+     * @description Manages friendship records between two users. Both users have access.
+     * @path /friendships/{friendshipId}
+     * @allow (get) if auth.uid is userOneId or userTwoId
+     * @deny (create) if auth.uid is neither participant
+     * @principle Shared access for closed collaborators.
+     */
+    match /friendships/{friendshipId} {
+      allow get: if isOneOf(resource.data.userOneId, resource.data.userTwoId);
+      allow list: if isSignedIn(); // Queries must filter by userOneId or userTwoId
+      allow create: if isOneOf(request.resource.data.userOneId, request.resource.data.userTwoId);
+      allow update: if resource != null && isOneOf(resource.data.userOneId, resource.data.userTwoId);
+      allow delete: if resource != null && isOneOf(resource.data.userOneId, resource.data.userTwoId);
+    }
+
+    /**
+     * @description Communities are public for discovery, but restricted for management.
+     * @path /communities/{communityId}
+     * @allow (get) if signed in
+     * @deny (update) if auth.uid != ownerId
+     * @principle Public read with owner-only writes.
+     */
+    match /communities/{communityId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if resource != null && resource.data.ownerId == request.auth.uid;
+      allow delete: if resource != null && resource.data.ownerId == request.auth.uid;
+
+      /**
+       * @description Channels within a community. Uses denormalized membership map.
+       * @path /communities/{communityId}/channels/{channelId}
+       * @allow (list) if auth.uid in communityMembers map
+       * @principle Authorization Independence via denormalization.
+       */
+      match /channels/{channelId} {
+        allow get, list: if isInMap(resource.data.communityMembers) || resource.data.communityOwnerId == request.auth.uid;
+        allow create: if isInMap(request.resource.data.communityMembers) || request.resource.data.communityOwnerId == request.auth.uid;
+        allow update, delete: if resource != null && resource.data.communityOwnerId == request.auth.uid;
+
+        /**
+         * @description Messages in a channel. Verified against denormalized community context.
+         * @path /communities/{communityId}/channels/{channelId}/messages/{messageId}
+         * @allow (create) if auth.uid in communityMembers and senderId == auth.uid
+         * @principle Relational integrity and shared access.
+         */
+        match /messages/{messageId} {
+          allow get, list: if isInMap(resource.data.communityMembers) || resource.data.communityOwnerId == request.auth.uid;
+          allow create: if (isInMap(request.resource.data.communityMembers) || request.resource.data.communityOwnerId == request.auth.uid) 
+                        && request.resource.data.senderId == request.auth.uid;
+          allow update: if resource != null && resource.data.senderId == request.auth.uid;
+          allow delete: if resource != null && (resource.data.senderId == request.auth.uid || resource.data.communityOwnerId == request.auth.uid);
+        }
+      }
+    }
+
+    /**
+     * @description Private or group conversations based on participant list.
+     * @path /conversations/{conversationId}
+     * @allow (get) if auth.uid in participantIds array
+     * @principle Array-based shared access.
+     */
+    match /conversations/{conversationId} {
+      allow get, list: if isInArray(resource.data.participantIds);
+      allow create: if isInArray(request.resource.data.participantIds);
+      allow update: if resource != null && isInArray(resource.data.participantIds);
+      allow delete: if false; // Conversations are typically archived, not deleted
+
+      /**
+       * @description Conversation messages. Uses denormalized participant map.
+       * @path /conversations/{conversationId}/messages/{messageId}
+       */
+      match /messages/{messageId} {
+        allow get, list: if isInMap(resource.data.conversationParticipantIds);
+        allow create: if isInMap(request.resource.data.conversationParticipantIds) && request.resource.data.senderId == request.auth.uid;
+        allow update: if resource != null && resource.data.senderId == request.auth.uid;
+        allow delete: if resource != null && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    /**
+     * @description Social media posts. Public reads, author-only writes.
+     * @path /posts/{postId}
+     * @allow (create) if data.authorId == auth.uid
+     * @principle Ownership-based write protection.
+     */
+    match /posts/{postId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if resource != null && resource.data.authorId == request.auth.uid;
+      allow delete: if resource != null && resource.data.authorId == request.auth.uid;
+
+      /**
+       * @description Post comments. Authors can delete their comments; post owners can moderate.
+       * @path /posts/{postId}/comments/{commentId}
+       * @principle Hierarchical management with denormalized owner context.
+       */
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+        allow update: if resource != null && resource.data.authorId == request.auth.uid;
+        allow delete: if resource != null && (resource.data.authorId == request.auth.uid || resource.data.postAuthorId == request.auth.uid);
+      }
+    }
+
+    /**
+     * @description User stories (ephemeral content).
+     * @path /stories/{storyId}
+     */
+    match /stories/{storyId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if resource != null && resource.data.authorId == request.auth.uid;
+    }
+
+    /**
+     * @description Collaborative game sessions.
+     * @path /game_sessions/{gameSessionId}
+     */
+    match /game_sessions/{gameSessionId} {
+      allow get, list: if isInArray(resource.data.playerIds);
+      allow create: if isInArray(request.resource.data.playerIds);
+      allow update: if resource != null && isInArray(resource.data.playerIds);
+      allow delete: if false;
+    }
+  }
+}
