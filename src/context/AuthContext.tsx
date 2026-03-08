@@ -31,30 +31,48 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setUser(user);
-      if (user) {
-        const docRef = doc(db, 'users', user.uid);
-        const docSnap = await getDoc(docRef);
-        
-        if (docSnap.exists()) {
-          setProfile(docSnap.data());
+      try {
+        setUser(user);
+        if (user) {
+          const docRef = doc(db, 'users', user.uid);
+          try {
+            const docSnap = await getDoc(docRef);
+            
+            if (docSnap.exists()) {
+              setProfile(docSnap.data());
+            } else {
+              // Create a profile if it doesn't exist
+              const newProfile = {
+                uid: user.uid,
+                displayName: user.displayName || 'New User',
+                email: user.email,
+                photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
+                status: 'online',
+                createdAt: new Date().toISOString(),
+              };
+              await setDoc(docRef, newProfile);
+              setProfile(newProfile);
+            }
+          } catch (firestoreError) {
+            console.error("Firestore initialization error or permission denied. Ensure Firestore is enabled in console:", firestoreError);
+            // Fallback profile if Firestore is not yet ready or permission denied
+            setProfile({
+              uid: user.uid,
+              displayName: user.displayName || 'User',
+              email: user.email,
+              photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
+              status: 'online'
+            });
+          }
         } else {
-          // Create a profile if it doesn't exist
-          const newProfile = {
-            uid: user.uid,
-            displayName: user.displayName || 'New User',
-            email: user.email,
-            photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
-            status: 'online',
-            createdAt: new Date().toISOString(),
-          };
-          await setDoc(docRef, newProfile);
-          setProfile(newProfile);
+          setProfile(null);
         }
-      } else {
-        setProfile(null);
+      } catch (authError) {
+        console.error("Auth state change error:", authError);
+      } finally {
+        // Always set loading to false to prevent infinite spinner
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();

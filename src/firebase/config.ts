@@ -1,14 +1,15 @@
+
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyBEb3VkIB5fH5B3_WzfpvNOc4frZUmHjRE",
+  authDomain: `${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "chatwithrizer"}.firebaseapp.com`,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "chatwithrizer",
+  storageBucket: `${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "chatwithrizer"}.firebasestorage.app`,
+  messagingSenderId: "471768305675",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:471768305675:web:f0b42f20085575e747370e",
 };
 
 // Check if config is partially or fully missing
