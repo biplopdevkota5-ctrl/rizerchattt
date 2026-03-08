@@ -1,26 +1,60 @@
+
 "use client";
 import { useEffect, useState } from 'react';
 import { db } from '@/firebase/config';
-import { collection, query, limit, onSnapshot, where } from 'firebase/firestore';
+import { collection, query, limit, onSnapshot, where, doc, setDoc, serverTimestamp, getDocs } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Users2 } from 'lucide-react';
+import { Plus, Users2, UserPlus, Check } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 export function RightSidebar() {
   const [onlineUsers, setOnlineUsers] = useState<any[]>([]);
+  const [friends, setFriends] = useState<string[]>([]);
   const { user } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!user) return;
+    
+    // Fetch users who are NOT the current user
     const q = query(collection(db, 'users'), where('uid', '!=', user.uid), limit(10));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribeUsers = onSnapshot(q, (snapshot) => {
       const users = snapshot.docs.map(doc => doc.data());
       setOnlineUsers(users);
     });
-    return () => unsubscribe();
+
+    // Fetch current user's friends list
+    const friendsRef = collection(db, 'users', user.uid, 'friends');
+    const unsubscribeFriends = onSnapshot(friendsRef, (snapshot) => {
+      const friendsList = snapshot.docs.map(doc => doc.id);
+      setFriends(friendsList);
+    });
+
+    return () => {
+      unsubscribeUsers();
+      unsubscribeFriends();
+    };
   }, [user]);
+
+  const handleAddFriend = async (friendId: string, friendName: string) => {
+    if (!user) return;
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'friends', friendId), {
+        addedAt: serverTimestamp(),
+        displayName: friendName
+      });
+      toast({
+        title: "Friend Added",
+        description: `You are now friends with ${friendName}!`,
+      });
+    } catch (error) {
+      console.error("Error adding friend:", error);
+    }
+  };
 
   return (
     <aside className="w-80 border-l bg-card hidden xl:flex flex-col h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar p-6 sticky top-16 gap-8">
@@ -31,7 +65,7 @@ export function RightSidebar() {
         </div>
         <div className="space-y-4">
           {onlineUsers.map((u, idx) => (
-            <div key={idx} className="flex items-center gap-3 group cursor-pointer">
+            <div key={idx} className="flex items-center gap-3 group">
               <div className="relative">
                 <Avatar className="h-10 w-10 ring-2 ring-transparent group-hover:ring-primary/50 transition-all">
                   <AvatarImage src={u.photoURL} />
@@ -41,8 +75,22 @@ export function RightSidebar() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold truncate group-hover:text-primary transition-colors">{u.displayName}</p>
-                <p className="text-xs text-muted-foreground capitalize">{u.status || 'Online'}</p>
+                <p className="text-[10px] text-muted-foreground capitalize">{u.status || 'Online'}</p>
               </div>
+              {friends.includes(u.uid) ? (
+                <div className="text-primary bg-primary/10 p-1.5 rounded-full">
+                  <Check size={14} />
+                </div>
+              ) : (
+                <Button 
+                  onClick={() => handleAddFriend(u.uid, u.displayName)}
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-8 w-8 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10"
+                >
+                  <UserPlus size={16} />
+                </Button>
+              )}
             </div>
           ))}
           {onlineUsers.length === 0 && (

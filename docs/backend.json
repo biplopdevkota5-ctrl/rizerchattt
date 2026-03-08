@@ -1,0 +1,65 @@
+
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user profile in the Rizer Chat system",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "status": { "type": "string", "enum": ["online", "away", "offline", "busy"] },
+        "bio": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "A social feed post",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "content": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "likes": { "type": "number" },
+        "timestamp": { "type": "object" }
+      }
+    },
+    "Story": {
+      "title": "Story",
+      "description": "A short-lived visual story",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "contentUrl": { "type": "string" },
+        "timestamp": { "type": "object" }
+      }
+    }
+  },
+  "auth": {
+    "providers": ["password", "google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "#/backend/entities/User",
+      "description": "User profile data"
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "type": "object", "properties": { "addedAt": { "type": "object" } } },
+      "description": "User friendship subcollection"
+    },
+    "/posts/{postId}": {
+      "schema": "#/backend/entities/Post",
+      "description": "Social feed posts"
+    },
+    "/stories/{storyId}": {
+      "schema": "#/backend/entities/Story",
+      "description": "User stories"
+    }
+  }
+}

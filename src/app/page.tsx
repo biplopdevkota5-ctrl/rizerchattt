@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -11,18 +12,25 @@ import { ChatWindow } from '@/components/chat/ChatWindow';
 import { TicTacToe } from '@/components/games/TicTacToe';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Image as ImageIcon, Video, FileText, Loader2 } from 'lucide-react';
+import { Image as ImageIcon, Video, Loader2, User as UserIcon, MapPin, Globe, Save } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/firebase/config';
-import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 export default function RizerDashboard() {
   const [activeTab, setActiveTab] = useState('home');
   const [postContent, setPostContent] = useState('');
   const [isPosting, setIsPosting] = useState(false);
   const [posts, setPosts] = useState<any[]>([]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState({ displayName: '', bio: '', status: '' });
+  
   const { user, profile, loading } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!user) return;
@@ -37,11 +45,21 @@ export default function RizerDashboard() {
     return () => unsubscribe();
   }, [user]);
 
+  useEffect(() => {
+    if (profile) {
+      setEditForm({
+        displayName: profile.displayName || '',
+        bio: profile.bio || '',
+        status: profile.status || 'online'
+      });
+    }
+  }, [profile]);
+
   const handleCreatePost = async () => {
     if (!postContent.trim() || !user) return;
     setIsPosting(true);
     try {
-      await addDoc(collection(db, 'posts'), {
+      addDoc(collection(db, 'posts'), {
         authorId: user.uid,
         author: {
            username: profile?.displayName || 'Anonymous',
@@ -57,6 +75,27 @@ export default function RizerDashboard() {
       console.error("Error creating post:", error);
     } finally {
       setIsPosting(false);
+    }
+  };
+
+  const handleUpdateProfile = async () => {
+    if (!user) return;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        ...editForm,
+        updatedAt: serverTimestamp()
+      });
+      setIsEditing(false);
+      toast({
+        title: "Profile Updated",
+        description: "Your changes have been saved successfully.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update profile.",
+      });
     }
   };
 
@@ -167,13 +206,76 @@ export default function RizerDashboard() {
                         </div>
                       </div>
                       <div className="pt-16 pb-8 px-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                         <div>
-                            <h2 className="font-headline font-bold text-3xl">{profile?.displayName}</h2>
-                            <p className="text-muted-foreground font-medium">{profile?.email}</p>
-                            <p className="mt-4 text-sm max-w-lg">Active Rizer Chat user since {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : 'recently'}.</p>
+                         <div className="flex-1 space-y-4">
+                            {!isEditing ? (
+                              <>
+                                <div>
+                                  <h2 className="font-headline font-bold text-3xl">{profile?.displayName}</h2>
+                                  <p className="text-muted-foreground font-medium">{profile?.email}</p>
+                                </div>
+                                <p className="text-sm max-w-lg italic">"{profile?.bio || 'No bio yet...'}"</p>
+                                <div className="flex gap-4 text-xs text-muted-foreground">
+                                   <span className="flex items-center gap-1"><MapPin size={14} /> Earth</span>
+                                   <span className="flex items-center gap-1"><Globe size={14} /> rizer.chat/{profile?.displayName?.toLowerCase().replace(/\s/g, '_')}</span>
+                                </div>
+                                <Button onClick={() => setIsEditing(true)} variant="outline" className="rounded-xl">Edit Profile</Button>
+                              </>
+                            ) : (
+                              <div className="space-y-4 max-w-md">
+                                <div className="space-y-2">
+                                  <label className="text-xs font-bold uppercase text-muted-foreground">Display Name</label>
+                                  <Input 
+                                    value={editForm.displayName} 
+                                    onChange={(e) => setEditForm({...editForm, displayName: e.target.value})}
+                                    className="rounded-xl"
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <label className="text-xs font-bold uppercase text-muted-foreground">Bio</label>
+                                  <Textarea 
+                                    value={editForm.bio} 
+                                    onChange={(e) => setEditForm({...editForm, bio: e.target.value})}
+                                    className="rounded-xl h-24"
+                                    placeholder="Tell the world about yourself..."
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <label className="text-xs font-bold uppercase text-muted-foreground">Status</label>
+                                  <select 
+                                    className="w-full h-10 px-3 rounded-xl border bg-background"
+                                    value={editForm.status}
+                                    onChange={(e) => setEditForm({...editForm, status: e.target.value})}
+                                  >
+                                    <option value="online">Online</option>
+                                    <option value="away">Away</option>
+                                    <option value="busy">Busy</option>
+                                    <option value="offline">Offline</option>
+                                  </select>
+                                </div>
+                                <div className="flex gap-2">
+                                  <Button onClick={handleUpdateProfile} className="rounded-xl gap-2"><Save size={16} /> Save Changes</Button>
+                                  <Button onClick={() => setIsEditing(false)} variant="ghost" className="rounded-xl">Cancel</Button>
+                                </div>
+                              </div>
+                            )}
                          </div>
                       </div>
                    </Card>
+
+                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      <Card className="p-6 rounded-3xl border-none shadow-sm text-center">
+                         <p className="text-3xl font-headline font-bold text-primary">124</p>
+                         <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mt-1">Posts</p>
+                      </Card>
+                      <Card className="p-6 rounded-3xl border-none shadow-sm text-center">
+                         <p className="text-3xl font-headline font-bold text-accent">2.4k</p>
+                         <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mt-1">Friends</p>
+                      </Card>
+                      <Card className="p-6 rounded-3xl border-none shadow-sm text-center">
+                         <p className="text-3xl font-headline font-bold text-orange-500">42</p>
+                         <p className="text-xs text-muted-foreground uppercase tracking-wider font-bold mt-1">Stories</p>
+                      </Card>
+                   </div>
                 </div>
               )}
 
