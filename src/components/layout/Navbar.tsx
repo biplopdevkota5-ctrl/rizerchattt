@@ -13,10 +13,10 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Image from 'next/image';
 
 export function Navbar() {
-  const { user, profile, logout } = useAuth();
+  const { profile, logout } = useAuth();
 
   return (
     <nav className="h-16 bg-card border-b flex items-center justify-between px-4 md:px-6 sticky top-0 z-50">
@@ -49,8 +49,14 @@ export function Navbar() {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary cursor-pointer hover:opacity-80 transition-opacity">
-              <img src={profile?.photoURL || "https://picsum.photos/seed/me/100/100"} alt="Profile" className="w-full h-full object-cover" />
+            <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary cursor-pointer hover:opacity-80 transition-opacity relative">
+              <Image 
+                src={profile?.photoURL || "https://picsum.photos/seed/me/100/100"} 
+                alt="Profile" 
+                fill
+                className="object-cover"
+                sizes="40px"
+              />
             </div>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">

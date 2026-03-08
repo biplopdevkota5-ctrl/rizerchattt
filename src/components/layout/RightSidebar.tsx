@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from 'react';
 import { db } from '@/firebase/config';
-import { collection, query, limit, onSnapshot, where, doc, setDoc, serverTimestamp, getDocs } from 'firebase/firestore';
+import { collection, query, limit, onSnapshot, where, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,7 @@ import { Plus, Users2, UserPlus, Check } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 export function RightSidebar() {
   const [onlineUsers, setOnlineUsers] = useState<any[]>([]);
@@ -20,7 +21,7 @@ export function RightSidebar() {
   useEffect(() => {
     if (!user) return;
     
-    // Fetch users who are NOT the current user
+    // Optimized: Fetch users who are NOT the current user, limited to 10
     const q = query(collection(db, 'users'), where('uid', '!=', user.uid), limit(10));
     const unsubscribeUsers = onSnapshot(q, (snapshot) => {
       const users = snapshot.docs.map(doc => doc.data());

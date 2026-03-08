@@ -1,9 +1,12 @@
+
 import { Heart, MessageCircle, Share2, Bookmark, MoreHorizontal } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import Image from 'next/image';
+import React from 'react';
 
-export function PostCard({ post }: { post: any }) {
+export const PostCard = React.memo(({ post }: { post: any }) => {
   const displayTime = post.timestamp?.toDate 
     ? post.timestamp.toDate().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
     : post.timestamp || 'Just now';
@@ -29,11 +32,14 @@ export function PostCard({ post }: { post: any }) {
       <CardContent className="p-4 pt-0 space-y-4">
         <p className="text-sm leading-relaxed">{post.content}</p>
         {post.imageUrl && (
-          <div className="rounded-2xl overflow-hidden border">
-            <img 
+          <div className="rounded-2xl overflow-hidden border relative aspect-video w-full">
+            <Image 
               src={post.imageUrl} 
               alt="Post content" 
-              className="w-full h-auto object-cover max-h-[500px]" 
+              fill
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, 800px"
+              loading="lazy"
             />
           </div>
         )}
@@ -73,4 +79,6 @@ export function PostCard({ post }: { post: any }) {
       </CardFooter>
     </Card>
   );
-}
+});
+
+PostCard.displayName = 'PostCard';

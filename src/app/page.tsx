@@ -1,6 +1,6 @@
 
 "use client";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { AuthPage } from '@/components/auth/AuthPage';
 import { Navbar } from '@/components/layout/Navbar';
@@ -18,8 +18,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/firebase/config';
-import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc, limit } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
 
 export default function RizerDashboard() {
   const [activeTab, setActiveTab] = useState('home');
@@ -34,7 +35,8 @@ export default function RizerDashboard() {
 
   useEffect(() => {
     if (!user) return;
-    const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'));
+    // Optimized: Added limit(20) to fetch only recent posts
+    const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(20));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const fetchedPosts = snapshot.docs.map(doc => ({
         id: doc.id,
@@ -55,7 +57,7 @@ export default function RizerDashboard() {
     }
   }, [profile]);
 
-  const handleCreatePost = async () => {
+  const handleCreatePost = useCallback(async () => {
     if (!postContent.trim() || !user) return;
     setIsPosting(true);
     try {
@@ -76,7 +78,7 @@ export default function RizerDashboard() {
     } finally {
       setIsPosting(false);
     }
-  };
+  }, [postContent, user, profile]);
 
   const handleUpdateProfile = async () => {
     if (!user) return;
@@ -98,6 +100,10 @@ export default function RizerDashboard() {
       });
     }
   };
+
+  const memoizedPosts = useMemo(() => posts.map((post) => (
+    <PostCard key={post.id} post={post} />
+  )), [posts]);
 
   if (loading) {
     return (
@@ -126,8 +132,14 @@ export default function RizerDashboard() {
                 <>
                   <Card className="p-4 border-none shadow-sm space-y-4">
                     <div className="flex gap-4">
-                      <div className="h-10 w-10 rounded-full overflow-hidden shrink-0">
-                        <img src={profile?.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`} alt="Me" className="w-full h-full object-cover" />
+                      <div className="h-10 w-10 rounded-full overflow-hidden shrink-0 relative">
+                        <Image 
+                          src={profile?.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`} 
+                          alt="Me" 
+                          fill
+                          className="object-cover"
+                          sizes="40px"
+                        />
                       </div>
                       <div className="flex-1">
                         <textarea 
@@ -170,9 +182,9 @@ export default function RizerDashboard() {
                       </Tabs>
                     </div>
                     {posts.length > 0 ? (
-                      posts.map((post) => (
-                        <PostCard key={post.id} post={post} />
-                      ))
+                      <div className="space-y-6">
+                        {memoizedPosts}
+                      </div>
                     ) : (
                       <div className="text-center py-20 bg-muted/20 rounded-3xl border border-dashed">
                         <p className="text-muted-foreground">No posts yet. Be the first to share something!</p>
@@ -198,10 +210,22 @@ export default function RizerDashboard() {
                 <div className="space-y-8">
                    <Card className="overflow-hidden border-none shadow-xl">
                       <div className="h-48 bg-gradient-to-r from-primary to-accent relative">
-                        <img src="https://picsum.photos/seed/banner/1200/400" className="w-full h-full object-cover opacity-50" />
+                        <Image 
+                          src="https://picsum.photos/seed/banner/1200/400" 
+                          alt="Profile Banner"
+                          fill
+                          className="object-cover opacity-50"
+                          priority
+                        />
                         <div className="absolute -bottom-12 left-8 flex items-end gap-6">
-                           <div className="h-32 w-32 rounded-3xl bg-card border-4 border-card shadow-2xl overflow-hidden ring-4 ring-primary/20">
-                              <img src={profile?.photoURL || "https://picsum.photos/seed/me/200/200"} className="w-full h-full object-cover" />
+                           <div className="h-32 w-32 rounded-3xl bg-card border-4 border-card shadow-2xl overflow-hidden ring-4 ring-primary/20 relative">
+                              <Image 
+                                src={profile?.photoURL || "https://picsum.photos/seed/me/200/200"} 
+                                alt="Profile Avatar"
+                                fill
+                                className="object-cover"
+                                sizes="128px"
+                              />
                            </div>
                         </div>
                       </div>
