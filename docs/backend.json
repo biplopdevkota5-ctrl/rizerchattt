@@ -60,6 +60,34 @@
         "type": { "type": "string", "enum": ["text", "voice"] },
         "createdAt": { "type": "object" }
       }
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A message in a chat or channel",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhoto": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "object" },
+        "type": { "type": "string" }
+      }
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A user notification",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhoto": { "type": "string" },
+        "type": { "type": "string" },
+        "content": { "type": "string" },
+        "read": { "type": "boolean" },
+        "timestamp": { "type": "object" }
+      }
     }
   },
   "auth": {
@@ -69,6 +97,10 @@
     "/users/{userId}": {
       "schema": "#/backend/entities/User",
       "description": "User profile data"
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "type": "object", "properties": { "uid": { "type": "string" }, "addedAt": { "type": "object" } } },
+      "description": "A user's friends list"
     },
     "/posts/{postId}": {
       "schema": "#/backend/entities/Post",
@@ -81,6 +113,22 @@
     "/communities/{communityId}/channels/{channelId}": {
       "schema": "#/backend/entities/Channel",
       "description": "Channels within a community"
+    },
+    "/communities/{communityId}/channels/{channelId}/messages/{messageId}": {
+      "schema": "#/backend/entities/Message",
+      "description": "Messages in a community channel"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": "#/backend/entities/Message",
+      "description": "Private chat messages"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "#/backend/entities/Notification",
+      "description": "User notifications"
+    },
+    "/stories/{storyId}": {
+      "schema": { "type": "object", "properties": { "userId": { "type": "string" }, "contentUrl": { "type": "string" }, "timestamp": { "type": "object" } } },
+      "description": "User stories"
     }
   }
 }
