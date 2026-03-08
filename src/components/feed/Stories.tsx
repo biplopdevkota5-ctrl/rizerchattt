@@ -13,11 +13,11 @@ export function Stories() {
   const [isUploading, setIsUploading] = useState(false);
 
   useEffect(() => {
-    // Optimized: Query only 10 most recent stories
+    // Listen for the 15 most recent stories across the app
     const q = query(
       collection(db, 'stories'), 
       orderBy('timestamp', 'desc'), 
-      limit(10)
+      limit(15)
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const fetchedStories = snapshot.docs.map(doc => ({
@@ -33,12 +33,13 @@ export function Stories() {
     if (!user || !profile) return;
     setIsUploading(true);
     try {
-      const randomId = Math.floor(Math.random() * 1000);
+      // For the prototype, we add a random curated image as a story
+      const randomSeed = Math.floor(Math.random() * 5000);
       await addDoc(collection(db, 'stories'), {
         userId: user.uid,
-        username: profile.displayName || 'Anonymous',
+        username: profile.displayName || 'User',
         avatarUrl: profile.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`,
-        contentUrl: `https://picsum.photos/seed/${randomId}/400/700`,
+        contentUrl: `https://picsum.photos/seed/${randomSeed}/400/700`,
         type: 'image',
         timestamp: serverTimestamp()
       });
@@ -50,49 +51,52 @@ export function Stories() {
   };
   
   return (
-    <div className="flex gap-4 overflow-x-auto custom-scrollbar pb-4 -mx-1 px-1">
+    <div className="flex gap-4 overflow-x-auto custom-scrollbar pb-6 -mx-1 px-1">
+      {/* Create Story Button */}
       <div 
         onClick={handleAddStory}
-        className="flex-shrink-0 flex flex-col items-center gap-2 group cursor-pointer"
+        className="flex-shrink-0 flex flex-col items-center gap-3 group cursor-pointer"
       >
-        <div className="relative h-20 w-20 rounded-3xl overflow-hidden ring-2 ring-primary ring-offset-2 ring-offset-background transition-all group-hover:scale-105">
+        <div className="relative h-24 w-24 rounded-[2rem] overflow-hidden ring-2 ring-primary ring-offset-4 ring-offset-background transition-all group-hover:scale-105 group-active:scale-95 shadow-xl shadow-primary/10">
           <Image 
             src={profile?.photoURL || `https://picsum.photos/seed/${user?.uid}/150/150`} 
             alt="Your story" 
             fill
-            className="object-cover brightness-75 group-hover:scale-110 transition-transform duration-500" 
-            sizes="80px"
+            className="object-cover brightness-75 group-hover:scale-110 transition-transform duration-700" 
+            sizes="96px"
           />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="bg-primary text-white p-1 rounded-full border-2 border-white shadow-lg">
-              {isUploading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+          <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/10 transition-colors">
+            <div className="bg-primary text-white p-2 rounded-2xl border-2 border-white shadow-2xl transform transition-transform group-hover:rotate-12">
+              {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Plus size={20} strokeWidth={3} />}
             </div>
           </div>
         </div>
-        <span className="text-xs font-medium text-muted-foreground">Add Story</span>
+        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Post Story</span>
       </div>
 
+      {/* Story List */}
       {stories.map((story) => (
-        <div key={story.id} className="flex-shrink-0 flex flex-col items-center gap-2 group cursor-pointer">
-          <div className="h-20 w-20 rounded-3xl p-[2px] bg-gradient-to-tr from-primary to-accent group-hover:rotate-6 transition-transform">
-            <div className="h-full w-full rounded-[22px] overflow-hidden bg-card border-2 border-card relative">
+        <div key={story.id} className="flex-shrink-0 flex flex-col items-center gap-3 group cursor-pointer animate-in fade-in slide-in-from-right-4">
+          <div className="h-24 w-24 rounded-[2.2rem] p-[3px] bg-gradient-to-tr from-primary via-blue-400 to-accent group-hover:rotate-6 transition-all duration-500 shadow-xl group-hover:shadow-primary/20">
+            <div className="h-full w-full rounded-[2rem] overflow-hidden bg-card border-2 border-card relative">
               <Image 
                 src={story.contentUrl} 
                 alt={story.username} 
                 fill
-                className="object-cover group-hover:scale-110 transition-transform duration-500" 
-                sizes="80px"
+                className="object-cover group-hover:scale-125 transition-transform duration-1000" 
+                sizes="96px"
                 loading="lazy"
               />
+              <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" />
             </div>
           </div>
-          <span className="text-xs font-medium text-muted-foreground truncate w-16 text-center">{story.username}</span>
+          <span className="text-[10px] font-bold text-muted-foreground truncate w-20 text-center tracking-tight">{story.username}</span>
         </div>
       ))}
       
       {stories.length === 0 && !isUploading && (
-        <div className="flex items-center justify-center h-20 px-4 text-xs text-muted-foreground italic">
-          No other stories yet...
+        <div className="flex items-center justify-center h-24 px-6 text-[10px] font-bold text-muted-foreground uppercase tracking-tighter opacity-40">
+          Be the first to share...
         </div>
       )}
     </div>

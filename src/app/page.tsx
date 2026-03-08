@@ -23,7 +23,8 @@ import {
   Settings as SettingsIcon,
   Shield,
   Bell,
-  Palette
+  Palette,
+  X
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -55,7 +56,7 @@ export default function RizerDashboard() {
 
   useEffect(() => {
     if (!user) return;
-    const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(20));
+    const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(25));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const fetchedPosts = snapshot.docs.map(doc => ({
         id: doc.id,
@@ -94,16 +95,21 @@ export default function RizerDashboard() {
         timestamp: serverTimestamp(),
       });
       setPostContent('');
+      toast({ title: "Post shared!", description: "Your update is live on the feed." });
     } catch (error) {
       console.error("Error creating post:", error);
     } finally {
       setIsPosting(false);
     }
-  }, [postContent, user, profile]);
+  }, [postContent, user, profile, toast]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size > 1024 * 1024) {
+        toast({ variant: "destructive", title: "File too large", description: "Please pick an image smaller than 1MB." });
+        return;
+      }
       const reader = new FileReader();
       reader.onloadend = () => {
         setEditForm(prev => ({ ...prev, photoURL: reader.result as string }));
@@ -123,13 +129,13 @@ export default function RizerDashboard() {
       setIsEditing(false);
       toast({
         title: "Profile Updated",
-        description: "Your changes have been saved successfully.",
+        description: "Your changes have been saved to your account.",
       });
     } catch (error) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to update profile. Username might be taken.",
+        description: "Failed to update profile. Please try again.",
       });
     }
   };
@@ -166,7 +172,7 @@ export default function RizerDashboard() {
                 <>
                   <Card className="p-4 border-none shadow-sm space-y-4">
                     <div className="flex gap-4">
-                      <div className="h-10 w-10 rounded-full overflow-hidden shrink-0 relative">
+                      <div className="h-10 w-10 rounded-full overflow-hidden shrink-0 relative border-2 border-primary/10">
                         <Image 
                           src={profile?.photoURL || `https://picsum.photos/seed/${user?.uid}/100/100`} 
                           alt="Me" 
@@ -180,7 +186,7 @@ export default function RizerDashboard() {
                           value={postContent}
                           onChange={(e) => setPostContent(e.target.value)}
                           className="w-full bg-muted/50 border-none rounded-2xl p-4 text-sm focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all"
-                          placeholder={`What's happening, ${profile?.displayName?.split(' ')[0] || 'there'}?`}
+                          placeholder={`What's on your mind, ${profile?.displayName?.split(' ')[0] || 'friend'}?`}
                           rows={2}
                         />
                       </div>
@@ -193,29 +199,30 @@ export default function RizerDashboard() {
                       <Button 
                         onClick={handleCreatePost}
                         disabled={isPosting || !postContent.trim()}
-                        className="rounded-xl px-6 bg-primary shadow-lg shadow-primary/30"
+                        className="rounded-xl px-6 bg-primary shadow-lg shadow-primary/30 hover:brightness-110"
                       >
-                        {isPosting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Post'}
+                        {isPosting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Share Post'}
                       </Button>
                     </div>
                   </Card>
 
                   <div className="space-y-4">
-                    <h2 className="font-headline font-bold text-xl px-1">Stories</h2>
+                    <h2 className="font-headline font-bold text-xl px-1">Recent Stories</h2>
                     <Stories />
                   </div>
 
                   <div className="space-y-6">
                     <div className="flex items-center justify-between px-1">
-                      <h2 className="font-headline font-bold text-xl">Recent Activity</h2>
+                      <h2 className="font-headline font-bold text-xl">Community Feed</h2>
                     </div>
                     {posts.length > 0 ? (
                       <div className="space-y-6">
                         {memoizedPosts}
                       </div>
                     ) : (
-                      <div className="text-center py-20 bg-muted/20 rounded-3xl border border-dashed">
-                        {loading ? <Loader2 className="animate-spin mx-auto h-8 w-8 text-primary/40" /> : <p className="text-muted-foreground">No posts yet. Be the first to share something!</p>}
+                      <div className="text-center py-20 bg-muted/20 rounded-3xl border border-dashed flex flex-col items-center gap-4">
+                        <Loader2 className="animate-spin h-8 w-8 text-primary/40" />
+                        <p className="text-muted-foreground">Looking for updates...</p>
                       </div>
                     )}
                   </div>
@@ -235,17 +242,18 @@ export default function RizerDashboard() {
               )}
 
               {(activeTab === 'profile' || activeTab === 'settings') && (
-                <div className="space-y-8">
-                   <Card className="overflow-hidden border-none shadow-xl">
-                      <div className="h-48 bg-gradient-to-r from-primary to-accent relative">
+                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
+                   <Card className="overflow-hidden border-none shadow-xl rounded-[2rem]">
+                      <div className="h-48 bg-gradient-to-r from-primary via-blue-500 to-accent relative">
                         <Image 
-                          src="https://picsum.photos/seed/banner/1200/400" 
+                          src="https://picsum.photos/seed/rizer-banner/1200/400" 
                           alt="Profile Banner"
                           fill
-                          className="object-cover opacity-50"
+                          className="object-cover opacity-60"
+                          priority
                         />
                         <div className="absolute -bottom-12 left-8 flex items-end gap-6">
-                           <div className="h-32 w-32 rounded-3xl bg-card border-4 border-card shadow-2xl overflow-hidden ring-4 ring-primary/20 relative group">
+                           <div className="h-32 w-32 rounded-[2rem] bg-card border-4 border-card shadow-2xl overflow-hidden ring-4 ring-primary/10 relative group">
                               <Image 
                                 src={editForm.photoURL || profile?.photoURL || "https://picsum.photos/seed/me/200/200"} 
                                 alt="Profile Avatar"
@@ -256,10 +264,10 @@ export default function RizerDashboard() {
                               {isEditing && (
                                 <div 
                                   onClick={() => fileInputRef.current?.click()}
-                                  className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-white cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity"
+                                  className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center text-white cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm"
                                 >
-                                  <Camera size={24} />
-                                  <span className="text-[10px] font-bold mt-1">Change</span>
+                                  <Camera size={28} />
+                                  <span className="text-[10px] font-bold mt-1 uppercase tracking-widest">Change</span>
                                 </div>
                               )}
                               <input 
@@ -272,72 +280,75 @@ export default function RizerDashboard() {
                            </div>
                         </div>
                       </div>
-                      <div className="pt-16 pb-8 px-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                      <div className="pt-16 pb-10 px-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
                          <div className="flex-1 space-y-4">
                             {!isEditing ? (
-                              <>
-                                <div>
-                                  <h2 className="font-headline font-bold text-3xl">{profile?.displayName || 'Unknown User'}</h2>
-                                  <p className="text-primary font-bold">@{profile?.username || 'user'}</p>
-                                  <p className="text-muted-foreground font-medium text-sm">{profile?.email}</p>
+                              <div className="space-y-4">
+                                <div className="space-y-1">
+                                  <h2 className="font-headline font-bold text-4xl tracking-tight">{profile?.displayName || 'Welcome to Rizer'}</h2>
+                                  <div className="flex items-center gap-2">
+                                    <p className="text-primary font-bold text-lg">@{profile?.username || 'user'}</p>
+                                    <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />
+                                    <p className="text-muted-foreground font-medium text-sm">{profile?.email}</p>
+                                  </div>
                                 </div>
-                                <p className="text-sm max-w-lg italic">"{profile?.bio || 'No bio yet...'}"</p>
-                                <div className="flex gap-4 text-xs text-muted-foreground">
-                                   <span className="flex items-center gap-1"><MapPin size={14} /> Earth</span>
-                                   <span className="flex items-center gap-1"><Globe size={14} /> rizer.chat/{profile?.username}</span>
+                                <p className="text-base text-muted-foreground max-w-lg leading-relaxed">{profile?.bio || 'You haven\'t added a bio yet. Tell us who you are!'}</p>
+                                <div className="flex flex-wrap gap-4 text-sm text-muted-foreground pt-2">
+                                   <span className="flex items-center gap-1.5 px-3 py-1.5 bg-muted/50 rounded-full"><MapPin size={14} className="text-primary" /> Earth</span>
+                                   <span className="flex items-center gap-1.5 px-3 py-1.5 bg-muted/50 rounded-full"><Globe size={14} className="text-accent" /> rizer.chat/{profile?.username}</span>
                                 </div>
-                                <div className="flex gap-2">
-                                  <Button onClick={() => setIsEditing(true)} variant="outline" className="rounded-xl">Edit Profile</Button>
-                                  <Button variant="ghost" className="rounded-xl gap-2"><SettingsIcon size={16} /> Advanced Settings</Button>
+                                <div className="flex gap-3 pt-4">
+                                  <Button onClick={() => setIsEditing(true)} className="rounded-2xl px-8 bg-primary hover:brightness-110 shadow-lg shadow-primary/20">Edit Profile</Button>
+                                  <Button variant="secondary" className="rounded-2xl gap-2"><SettingsIcon size={16} /> Preferences</Button>
                                 </div>
-                              </>
+                              </div>
                             ) : (
-                              <div className="space-y-6 max-w-md">
-                                <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-6 max-w-xl animate-in fade-in zoom-in-95 duration-200">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                   <div className="space-y-2">
-                                    <label className="text-xs font-bold uppercase text-muted-foreground">Display Name</label>
+                                    <label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Display Name</label>
                                     <Input 
                                       value={editForm.displayName} 
                                       onChange={(e) => setEditForm({...editForm, displayName: e.target.value})}
-                                      className="rounded-xl"
-                                      placeholder="John Doe"
+                                      className="rounded-2xl h-12 bg-muted/30 border-none"
+                                      placeholder="How others see you"
                                     />
                                   </div>
                                   <div className="space-y-2">
-                                    <label className="text-xs font-bold uppercase text-muted-foreground">Username</label>
+                                    <label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Username</label>
                                     <Input 
                                       value={editForm.username} 
                                       onChange={(e) => setEditForm({...editForm, username: e.target.value.toLowerCase()})}
-                                      className="rounded-xl"
-                                      placeholder="johndoe"
+                                      className="rounded-2xl h-12 bg-muted/30 border-none"
+                                      placeholder="Unique username"
                                     />
                                   </div>
                                 </div>
                                 <div className="space-y-2">
-                                  <label className="text-xs font-bold uppercase text-muted-foreground">Bio</label>
+                                  <label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">About You (Bio)</label>
                                   <Textarea 
                                     value={editForm.bio} 
                                     onChange={(e) => setEditForm({...editForm, bio: e.target.value})}
-                                    className="rounded-xl h-24"
-                                    placeholder="Tell the world about yourself..."
+                                    className="rounded-2xl min-h-[120px] bg-muted/30 border-none p-4"
+                                    placeholder="Write a little something about yourself..."
                                   />
                                 </div>
                                 <div className="space-y-2">
-                                  <label className="text-xs font-bold uppercase text-muted-foreground">Status Message</label>
+                                  <label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Activity Status</label>
                                   <select 
-                                    className="w-full h-10 px-3 rounded-xl border bg-background"
+                                    className="w-full h-12 px-4 rounded-2xl border-none bg-muted/30 appearance-none cursor-pointer"
                                     value={editForm.status}
                                     onChange={(e) => setEditForm({...editForm, status: e.target.value})}
                                   >
-                                    <option value="online">Online</option>
-                                    <option value="away">Away</option>
-                                    <option value="busy">Busy</option>
-                                    <option value="offline">Offline</option>
+                                    <option value="online">🟢 Online</option>
+                                    <option value="away">🟡 Away</option>
+                                    <option value="busy">🔴 Busy</option>
+                                    <option value="offline">⚪ Offline</option>
                                   </select>
                                 </div>
-                                <div className="flex gap-2">
-                                  <Button onClick={handleUpdateProfile} className="rounded-xl gap-2 shadow-lg shadow-primary/20"><Save size={16} /> Save Profile</Button>
-                                  <Button onClick={() => setIsEditing(false)} variant="ghost" className="rounded-xl">Cancel</Button>
+                                <div className="flex gap-3 pt-4">
+                                  <Button onClick={handleUpdateProfile} className="rounded-2xl px-10 bg-primary shadow-xl shadow-primary/20 gap-2"><Save size={18} /> Save Changes</Button>
+                                  <Button onClick={() => setIsEditing(false)} variant="ghost" className="rounded-2xl px-8">Discard</Button>
                                 </div>
                               </div>
                             )}
@@ -346,62 +357,68 @@ export default function RizerDashboard() {
                    </Card>
 
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <Card className="p-6 space-y-4 border-none shadow-lg rounded-3xl">
-                         <div className="flex items-center gap-3 mb-2">
-                            <div className="bg-primary/10 p-2 rounded-xl text-primary"><Shield size={20} /></div>
-                            <h3 className="font-headline font-bold text-lg">Privacy & Safety</h3>
+                      <Card className="p-8 space-y-6 border-none shadow-xl rounded-[2.5rem]">
+                         <div className="flex items-center gap-4 mb-2">
+                            <div className="bg-primary/10 p-3 rounded-2xl text-primary"><Shield size={24} /></div>
+                            <div>
+                              <h3 className="font-headline font-bold text-xl">Privacy & Safety</h3>
+                              <p className="text-xs text-muted-foreground">Manage your visibility and interactions</p>
+                            </div>
                          </div>
-                         <div className="space-y-4">
-                            <div className="flex items-center justify-between">
+                         <div className="space-y-5">
+                            <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl">
                                <div>
-                                  <p className="text-sm font-bold">Public Profile</p>
-                                  <p className="text-[10px] text-muted-foreground">Allow anyone to view your feed</p>
+                                  <p className="text-sm font-bold">Public Discoverability</p>
+                                  <p className="text-[10px] text-muted-foreground">Allow others to find you via search</p>
                                </div>
                                <Switch defaultChecked />
                             </div>
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl">
                                <div>
-                                  <p className="text-sm font-bold">Direct Messages</p>
-                                  <p className="text-[10px] text-muted-foreground">Accept messages from non-friends</p>
+                                  <p className="text-sm font-bold">Direct Message Requests</p>
+                                  <p className="text-[10px] text-muted-foreground">Filter messages from unknown users</p>
                                </div>
-                               <Switch />
+                               <Switch defaultChecked />
                             </div>
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl">
                                <div>
-                                  <p className="text-sm font-bold">Online Status</p>
-                                  <p className="text-[10px] text-muted-foreground">Show when you are active</p>
+                                  <p className="text-sm font-bold">Show Online Status</p>
+                                  <p className="text-[10px] text-muted-foreground">Let friends see when you're active</p>
                                </div>
                                <Switch defaultChecked />
                             </div>
                          </div>
                       </Card>
 
-                      <Card className="p-6 space-y-4 border-none shadow-lg rounded-3xl">
-                         <div className="flex items-center gap-3 mb-2">
-                            <div className="bg-accent/10 p-2 rounded-xl text-accent"><Bell size={20} /></div>
-                            <h3 className="font-headline font-bold text-lg">Notifications</h3>
+                      <Card className="p-8 space-y-6 border-none shadow-xl rounded-[2.5rem]">
+                         <div className="flex items-center gap-4 mb-2">
+                            <div className="bg-accent/10 p-3 rounded-2xl text-accent"><Bell size={24} /></div>
+                            <div>
+                              <h3 className="font-headline font-bold text-xl">Live Alerts</h3>
+                              <p className="text-xs text-muted-foreground">Stay updated with instant notifications</p>
+                            </div>
                          </div>
-                         <div className="space-y-4">
-                            <div className="flex items-center justify-between">
+                         <div className="space-y-5">
+                            <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl">
                                <div>
-                                  <p className="text-sm font-bold">Push Notifications</p>
-                                  <p className="text-[10px] text-muted-foreground">Get alerted on desktop</p>
+                                  <p className="text-sm font-bold">New Message Alerts</p>
+                                  <p className="text-[10px] text-muted-foreground">Vibrate and show popups for new chats</p>
                                </div>
                                <Switch defaultChecked />
                             </div>
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl">
                                <div>
-                                  <p className="text-sm font-bold">Email Digest</p>
-                                  <p className="text-[10px] text-muted-foreground">Weekly activity summaries</p>
-                               </div>
-                               <Switch defaultChecked />
-                            </div>
-                            <div className="flex items-center justify-between">
-                               <div>
-                                  <p className="text-sm font-bold">Friend Activity</p>
-                                  <p className="text-[10px] text-muted-foreground">Alerts when friends post stories</p>
+                                  <p className="text-sm font-bold">Feed Interactions</p>
+                                  <p className="text-[10px] text-muted-foreground">Notify when someone likes your posts</p>
                                </div>
                                <Switch />
+                            </div>
+                            <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl">
+                               <div>
+                                  <p className="text-sm font-bold">Friend Activity</p>
+                                  <p className="text-[10px] text-muted-foreground">Get alerted when friends post stories</p>
+                               </div>
+                               <Switch defaultChecked />
                             </div>
                          </div>
                       </Card>
