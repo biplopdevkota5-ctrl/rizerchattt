@@ -41,7 +41,9 @@ import {
   UserPlus,
   Check,
   Search,
-  Clock
+  Clock,
+  CreditCard,
+  Lock
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -91,6 +93,7 @@ export default function RizerDashboard() {
   const [isCreatingCommunity, setIsCreatingCommunity] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [showPaymentGate, setShowPaymentGate] = useState(false);
 
   // Discovery State
   const [discoverySearch, setDiscoverySearch] = useState('');
@@ -336,6 +339,16 @@ export default function RizerDashboard() {
       });
   };
 
+  const handleTabChange = (tab: string) => {
+    if (tab === 'settings') {
+      setShowPaymentGate(true);
+      return;
+    }
+    setActiveTab(tab);
+    if (tab !== 'messages') setSelectedChat(null);
+    if (tab !== 'communities' && tab !== 'community_detail') setSelectedCommunity(null);
+  };
+
   const memoizedPosts = useMemo(() => posts.map((post) => (
     <PostCard key={post.id} post={post} />
   )), [posts]);
@@ -360,14 +373,10 @@ export default function RizerDashboard() {
 
   return (
     <div className="min-h-screen flex flex-col font-body bg-background pb-16 lg:pb-0">
-      <Navbar />
+      <Navbar onSettingsClick={() => setShowPaymentGate(true)} />
       
       <div className="flex-1 flex w-full max-w-[1920px] mx-auto overflow-hidden">
-        <LeftSidebar activeTab={activeTab} setActiveTab={(tab) => {
-          setActiveTab(tab);
-          if (tab !== 'messages') setSelectedChat(null);
-          if (tab !== 'communities' && tab !== 'community_detail') setSelectedCommunity(null);
-        }} />
+        <LeftSidebar activeTab={activeTab} setActiveTab={handleTabChange} />
         
         <main className="flex-1 flex flex-col h-[calc(100vh-64px)] overflow-hidden">
           <ScrollArea className="flex-1">
@@ -506,7 +515,7 @@ export default function RizerDashboard() {
                              {friends.includes(u.uid) ? (
                                <Badge variant="secondary" className="bg-green-100 text-green-700 border-none px-4 py-1.5 rounded-full font-bold text-[9px]">Connected</Badge>
                              ) : pendingRequests.includes(u.uid) ? (
-                               <Badge variant="outline" className="gap-1 text-[9px] font-bold uppercase rounded-full border-muted text-muted-foreground px-4 py-1.5"><Clock size={10} /> Pending</Badge>
+                               <Badge variant="outline" className="gap-1 text-[9px] font-bold uppercase rounded-full border-muted text-muted-foreground"><Clock size={10} /> Pending</Badge>
                              ) : (
                                <Button onClick={() => handleSendRequest(u.uid, u.displayName)} size="sm" className="rounded-xl h-10 px-6 gap-2 font-bold shadow-lg shadow-primary/20">
                                  <UserPlus size={16} /> <span className="hidden xs:inline">Add</span>
@@ -732,8 +741,45 @@ export default function RizerDashboard() {
         
         <RightSidebar />
       </div>
+
+      {/* Payment Gate Modal */}
+      <Dialog open={showPaymentGate} onOpenChange={setShowPaymentGate}>
+        <DialogContent className="rounded-[2.5rem] p-8 max-w-md border-none shadow-2xl overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-primary via-accent to-primary" />
+          <DialogHeader className="text-center space-y-4">
+            <div className="mx-auto h-20 w-20 bg-primary/10 rounded-full flex items-center justify-center text-primary animate-pulse">
+              <Lock size={40} />
+            </div>
+            <DialogTitle className="text-3xl font-headline font-bold">Premium Required</DialogTitle>
+            <DialogDescription className="text-base font-medium text-muted-foreground">
+              To access advanced configuration and system settings, a small premium contribution is required.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-6 space-y-6">
+            <Card className="p-6 bg-muted/30 border-none rounded-3xl space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Plan</span>
+                <Badge variant="secondary" className="bg-primary/20 text-primary font-bold">Full Access</Badge>
+              </div>
+              <div className="flex items-center gap-4 text-primary">
+                <CreditCard size={24} />
+                <span className="font-bold text-xl">PayPal Checkout</span>
+              </div>
+            </Card>
+            <Button 
+              onClick={() => window.open('https://www.paypal.com/ncp/payment/2JTX46UU86D98', '_blank', 'width=600,height=800')}
+              className="w-full h-16 rounded-[1.5rem] bg-primary text-xl font-bold shadow-xl shadow-primary/20 hover:scale-105 transition-transform"
+            >
+              Pay via PayPal
+            </Button>
+          </div>
+          <p className="text-[10px] text-center text-muted-foreground font-bold uppercase tracking-widest">
+            Secured by Rizer Payment Protocol
+          </p>
+        </DialogContent>
+      </Dialog>
       
-      <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+      <BottomNav activeTab={activeTab} setActiveTab={handleTabChange} />
     </div>
   );
 }

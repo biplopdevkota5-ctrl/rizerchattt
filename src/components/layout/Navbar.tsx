@@ -33,7 +33,11 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
 
-export function Navbar() {
+interface NavbarProps {
+  onSettingsClick?: () => void;
+}
+
+export function Navbar({ onSettingsClick }: NavbarProps) {
   const { profile, user, logout } = useAuth();
   const { toast } = useToast();
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -175,7 +179,12 @@ export function Navbar() {
           <DropdownMenuContent align="end" className="w-64 rounded-[1.5rem] p-2 mt-2">
             <DropdownMenuLabel className="font-headline font-bold px-4 py-2">Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="rounded-xl cursor-pointer py-2.5 px-4 font-bold text-sm gap-3"><SettingsIcon size={16} /> Settings</DropdownMenuItem>
+            <DropdownMenuItem 
+              onClick={onSettingsClick}
+              className="rounded-xl cursor-pointer py-2.5 px-4 font-bold text-sm gap-3"
+            >
+              <SettingsIcon size={16} /> Settings
+            </DropdownMenuItem>
             <DropdownMenuItem className="rounded-xl cursor-pointer py-2.5 px-4 font-bold text-sm gap-3"><Shield size={16} /> Privacy</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="rounded-xl cursor-pointer text-destructive focus:bg-destructive/10 font-bold gap-3 py-2.5 px-4 text-sm" onClick={logout}>
