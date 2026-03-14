@@ -49,6 +49,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { 
   Dialog, 
   DialogContent, 
@@ -131,7 +132,6 @@ export default function RizerDashboard() {
   useEffect(() => {
     if (!user) return;
     
-    // Fetch real people (excluding yourself and generic test users)
     const q = query(
       collection(db, 'users'), 
       where('uid', '!=', user.uid),
@@ -141,7 +141,10 @@ export default function RizerDashboard() {
     const unsubscribeUsers = onSnapshot(q, (snapshot) => {
       const users = snapshot.docs
         .map(doc => doc.data())
-        .filter(u => u.username && !u.username.toLowerCase().includes('test') && !u.username.toLowerCase().includes('demo')); 
+        .filter(u => {
+          const username = (u.username || '').toLowerCase();
+          return username && !username.includes('test') && !username.includes('demo');
+        }); 
       setAllUsers(users);
     });
 
@@ -352,7 +355,7 @@ export default function RizerDashboard() {
     );
   }
 
-  const profileUrl = profile?.username ? `${window.location.origin}/u/${profile.username}` : '';
+  const profileUrl = typeof window !== 'undefined' && profile?.username ? `${window.location.origin}/u/${profile.username}` : '';
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(profileUrl)}`;
 
   return (
@@ -696,7 +699,7 @@ export default function RizerDashboard() {
                              <div className="flex flex-wrap gap-2 md:gap-4 pt-4">
                                <Button onClick={() => setIsEditing(true)} className="rounded-xl md:rounded-2xl h-10 md:h-14 px-6 md:px-10 bg-primary font-bold text-sm md:text-lg">Edit Profile</Button>
                                <Button variant="secondary" onClick={() => setShowQr(!showQr)} className="rounded-xl md:rounded-2xl h-10 md:h-14 w-10 md:w-14 p-0 shadow-lg">
-                                 <QrCode size={20} />
+                                 <QrCode className="w-5 h-5 md:w-6 md:h-6" />
                                </Button>
                              </div>
                              {showQr && (
