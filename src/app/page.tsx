@@ -45,7 +45,8 @@ import {
   Clock,
   CreditCard,
   Lock,
-  DollarSign
+  DollarSign,
+  Key
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -342,10 +343,13 @@ export default function RizerDashboard() {
   };
 
   const handleTabChange = (tab: string) => {
-    if (tab === 'settings') {
+    const isAuthorized = user?.email === 'officialhyper993@gmail.com';
+    
+    if (tab === 'settings' && !isAuthorized) {
       setShowPaymentGate(true);
       return;
     }
+    
     setActiveTab(tab);
     if (tab !== 'messages') setSelectedChat(null);
     if (tab !== 'communities' && tab !== 'community_detail') setSelectedCommunity(null);
@@ -375,7 +379,7 @@ export default function RizerDashboard() {
 
   return (
     <div className="min-h-screen flex flex-col font-body bg-background pb-16 lg:pb-0">
-      <Navbar onSettingsClick={() => setShowPaymentGate(true)} />
+      <Navbar onSettingsClick={() => handleTabChange('settings')} />
       
       <div className="flex-1 flex w-full max-w-[1920px] mx-auto overflow-hidden">
         <LeftSidebar activeTab={activeTab} setActiveTab={handleTabChange} />
@@ -700,6 +704,20 @@ export default function RizerDashboard() {
                         </div>
                       </div>
                       <div className="pt-14 md:pt-24 pb-8 md:pb-12 px-6 md:px-12 flex flex-col gap-6">
+                         {activeTab === 'settings' && user?.email === 'officialhyper993@gmail.com' && (
+                           <div className="p-6 bg-primary/10 rounded-[2rem] border border-primary/20 space-y-4 mb-4">
+                             <div className="flex items-center gap-3 text-primary">
+                               <Key size={24} className="animate-pulse" />
+                               <h2 className="text-xl font-headline font-bold">Authorized Admin Panel</h2>
+                             </div>
+                             <p className="text-sm text-muted-foreground font-medium">Welcome back, administrator. You have full bypass access to all system settings.</p>
+                             <div className="flex gap-2">
+                               <Badge className="bg-primary text-white font-bold uppercase tracking-widest text-[10px] px-3">System Access: Active</Badge>
+                               <Badge variant="outline" className="font-bold uppercase tracking-widest text-[10px] px-3 border-primary text-primary">Plan: Permanent Bypass</Badge>
+                             </div>
+                           </div>
+                         )}
+                         
                          {!isEditing ? (
                            <div className="space-y-4 md:space-y-6">
                              <div className="space-y-1">
