@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -43,7 +44,8 @@ import {
   Search,
   Clock,
   CreditCard,
-  Lock
+  Lock,
+  DollarSign
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -744,38 +746,75 @@ export default function RizerDashboard() {
 
       {/* Payment Gate Modal */}
       <Dialog open={showPaymentGate} onOpenChange={setShowPaymentGate}>
-        <DialogContent className="rounded-[2.5rem] p-8 max-w-md border-none shadow-2xl overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-primary via-accent to-primary" />
-          <DialogHeader className="text-center space-y-4">
-            <div className="mx-auto h-20 w-20 bg-primary/10 rounded-full flex items-center justify-center text-primary animate-pulse">
-              <Lock size={40} />
+        <DialogContent className="rounded-[2rem] p-0 max-w-md border-none shadow-2xl overflow-hidden bg-white">
+          <div className="p-8 space-y-8">
+            <div className="flex justify-between items-start">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900">10 YEAR</h2>
+                <p className="text-3xl font-bold text-slate-900 mt-1">$10,000.00 USD</p>
+                <p className="text-sm text-muted-foreground mt-2">HI</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setShowPaymentGate(false)} className="rounded-full h-8 w-8">
+                <X size={20} />
+              </Button>
             </div>
-            <DialogTitle className="text-3xl font-headline font-bold">Premium Required</DialogTitle>
-            <DialogDescription className="text-base font-medium text-muted-foreground">
-              To access advanced configuration and system settings, a small premium contribution is required.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-6 space-y-6">
-            <Card className="p-6 bg-muted/30 border-none rounded-3xl space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Plan</span>
-                <Badge variant="secondary" className="bg-primary/20 text-primary font-bold">Full Access</Badge>
+
+            <div className="space-y-6 pt-4">
+              <div className="flex justify-between items-center border-t border-b py-4">
+                <span className="font-bold text-slate-900">Order summary</span>
               </div>
-              <div className="flex items-center gap-4 text-primary">
-                <CreditCard size={24} />
-                <span className="font-bold text-xl">PayPal Checkout</span>
+              <div className="flex justify-between items-center text-xl">
+                <span className="font-bold text-slate-900">Total</span>
+                <span className="font-bold text-slate-900">$10,000.00 USD</span>
               </div>
-            </Card>
-            <Button 
-              onClick={() => window.open('https://www.paypal.com/ncp/payment/2JTX46UU86D98', '_blank', 'width=600,height=800')}
-              className="w-full h-16 rounded-[1.5rem] bg-primary text-xl font-bold shadow-xl shadow-primary/20 hover:scale-105 transition-transform"
-            >
-              Pay via PayPal
-            </Button>
+            </div>
+
+            <div className="space-y-4 pt-4">
+              <p className="text-[10px] text-center text-muted-foreground uppercase tracking-widest font-bold">Express checkout options</p>
+              <Button 
+                onClick={() => window.open('https://www.paypal.com/ncp/payment/2JTX46UU86D98', '_blank', 'width=600,height=800')}
+                className="w-full h-14 rounded-xl bg-[#ffc439] hover:bg-[#f2ba32] shadow-md transition-all flex items-center justify-center p-0"
+              >
+                <Image 
+                  src="https://upload.wikimedia.org/wikipedia/commons/b/b5/PayPal.svg" 
+                  alt="PayPal" 
+                  width={100} 
+                  height={30}
+                  className="h-6"
+                />
+              </Button>
+              <div className="relative flex items-center justify-center">
+                <div className="absolute inset-0 flex items-center"><div className="w-full border-t"></div></div>
+                <span className="relative bg-white px-4 text-[10px] text-muted-foreground font-bold uppercase tracking-widest">or pay with card</span>
+              </div>
+              <Button 
+                variant="outline"
+                className="w-full h-14 rounded-xl border-2 border-slate-900 bg-slate-900 text-white hover:bg-slate-800 transition-all flex items-center justify-center gap-3 font-bold text-lg"
+              >
+                <CreditCard size={24} /> Debit or Credit Card
+              </Button>
+            </div>
+
+            <p className="text-[10px] text-center text-muted-foreground leading-relaxed px-4">
+              This product is offered and sold by the seller and is subject to their policies. Item descriptions, pictures, and info are provided by the seller and not verified or guaranteed by PayPal.
+            </p>
+
+            <div className="flex justify-center gap-4 text-[10px] text-primary font-bold uppercase tracking-widest">
+              <button className="hover:underline">Report this link</button>
+              <button className="hover:underline">Privacy</button>
+            </div>
+            
+            <div className="flex justify-center items-center gap-2 pt-2 opacity-60 grayscale">
+              <span className="text-[10px] font-bold">Powered by</span>
+              <Image 
+                src="https://upload.wikimedia.org/wikipedia/commons/b/b5/PayPal.svg" 
+                alt="PayPal" 
+                width={60} 
+                height={20}
+                className="h-3"
+              />
+            </div>
           </div>
-          <p className="text-[10px] text-center text-muted-foreground font-bold uppercase tracking-widest">
-            Secured by Rizer Payment Protocol
-          </p>
         </DialogContent>
       </Dialog>
       
